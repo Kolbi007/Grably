@@ -1,4 +1,4 @@
-# BetterCapture Documentation
+# Grably Documentation
 
 ## Concepts
 
@@ -18,7 +18,7 @@ How Apple's ScreenCaptureKit and AVFoundation frameworks work together for scree
 
 ## Architecture
 
-How BetterCapture is built. Component structure, data flow, and implementation details.
+How Grably is built. Component structure, data flow, and implementation details.
 
 - [Architecture Overview:](architecture/OVERVIEW.md) MVVM structure, component diagram, recording data flow, codec/container support.
 - [Output Settings:](architecture/OUTPUT.md) Resolution, bitrate, codec/container compatibility, pixel formats, color profiles, HDR, automatic settings adjustment.
@@ -29,7 +29,6 @@ How BetterCapture is built. Component structure, data flow, and implementation d
 
 ## Process
 
-- [Release Process:](RELEASE.md) Versioning scheme, release steps, Homebrew tap updates.
 - [Smoke Testing:](SMOKE_TESTING.md) Manual test matrix covering all codec/container/audio combinations.
 
 ## Decisions

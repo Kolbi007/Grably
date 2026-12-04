@@ -1,12 +1,12 @@
 """
-Update the appcast.xml file for BetterCapture releases.
+Update the appcast.xml file for Grably releases.
 
 This script adds a new entry to the Sparkle appcast with the release
 information, including GitHub release notes rendered as inline HTML.
 
 The resulting appcast.xml is uploaded as a GitHub release asset so that
 Sparkle clients can fetch it from a stable URL:
-    https://github.com/jsattler/BetterCapture/releases/latest/download/appcast.xml
+    https://github.com/Kolbi007/Grably/releases/latest/download/appcast.xml
 
 Expected files in the current directory:
     - sign_update.txt   Output from Sparkle's `sign_update` tool.
@@ -38,7 +38,7 @@ build_number = os.environ["BUILD_NUMBER"]
 dmg_url = os.environ["DMG_URL"]
 release_notes = os.environ.get("RELEASE_NOTES", "")
 release_url = os.environ.get("RELEASE_URL", "")
-repo_url = "https://github.com/jsattler/BetterCapture"
+repo_url = "https://github.com/Kolbi007/Grably"
 
 # Define Sparkle namespace URI for element creation
 SPARKLE_NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
@@ -86,9 +86,9 @@ if et is None:
         ' xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"'
         ' xmlns:dc="http://purl.org/dc/elements/1.1/">'
         "<channel>"
-        "<title>BetterCapture Updates</title>"
-        "<link>https://github.com/jsattler/BetterCapture/releases/latest/download/appcast.xml</link>"
-        "<description>Updates for BetterCapture</description>"
+        "<title>Grably Updates</title>"
+        "<link>https://github.com/Kolbi007/Grably/releases/latest/download/appcast.xml</link>"
+        "<description>Updates for Grably</description>"
         "<language>en</language>"
         "</channel>"
         "</rss>"
@@ -187,12 +187,12 @@ def markdown_to_simple_html(md: str) -> str:
 if release_notes.strip():
     notes_html = markdown_to_simple_html(release_notes)
     description_html = f"""
-<h2>BetterCapture v{version}</h2>
+<h2>Grably v{version}</h2>
 {notes_html}
 """
 else:
     description_html = f"""
-<h2>BetterCapture v{version}</h2>
+<h2>Grably v{version}</h2>
 <p>This release was published on {now.strftime("%Y-%m-%d")}.</p>
 <p>
 View the full release notes on

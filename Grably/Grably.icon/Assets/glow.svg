@@ -1,0 +1,10 @@
+<svg width="1150" height="1150" viewBox="0 0 1150 1150" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#blur)">
+<circle cx="575" cy="575" r="375" fill="#3DDC97"/>
+</g>
+<defs>
+<filter id="blur" x="0" y="0" width="1150" height="1150" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feGaussianBlur stdDeviation="100"/>
+</filter>
+</defs>
+</svg>

@@ -1,10 +1,10 @@
 included:
-  - BetterCapture
-  - BetterCaptureTests
-  - BetterCaptureCLI
+  - Grably
+  - GrablyTests
+  - GrablyCLI
 
 excluded:
-  - BetterCapture.xcodeproj
+  - Grably.xcodeproj
 
 opt_in_rules:
   - array_init

@@ -1,97 +1,91 @@
 <p align="center">
-  <img src="website/public/bettercapture-header.png" alt="BetterCapture Header">
+  <img src="docs/grably-icon.png" width="128" alt="Grably icon">
 </p>
 
-<p align="center">
-    The macOS screen recorder for the rest of us - always free and open source with a native look and feel 📺 
-</p>
+<h1 align="center">Grably</h1>
 
-<p align="center">
-  <a href="https://bettercapture.app">Website</a> ·
-  <a href="#installation">Installation</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#contributing">Contributing</a>
-</p>
-
-<p align="center">Sponsored by</p>
-
-<p align="center">
-  <a href="https://docs.recall.ai/docs/desktop-sdk?utm_source=github&utm_medium=sponsorship&utm_campaign=jsattler-BetterCapture">
-    <img src="docs/assets/recallai-badge.png" alt="Recall.ai" width="160">
-  </a>
-</p>
-
-<p align="center">If you're looking for a hosted desktop recording API, consider checking out <a href="https://docs.recall.ai/docs/desktop-sdk?utm_source=github&utm_medium=sponsorship&utm_campaign=jsattler-BetterCapture">Recall.ai</a>,<br>an API that records Zoom, Google Meet, Microsoft Teams, in-person meetings, and more.</p>
+<p align="center">Screenshots, screen recordings and audio recordings from the macOS menu bar, sized to share.</p>
 
 ## Features
 
-- **Native macOS integration**: Built with SwiftUI and ScreenCaptureKit, lives in your menu bar
-- **Professional encoding**: ProRes 422/4444, HEVC (H.265), and H.264 codecs with support for alpha channel and HDR
-- **Flexible audio capture**: Record system audio and microphone simultaneously
-- **Content filtering**: Exclude specific content from recordings
-- **Privacy-focused**: No tracking, no analytics, all recordings stored locally
-- **MIT licensed**: Free and open source
+- **Screenshots** of a display, window, app or area (⌘⇧1, ⌘⇧2), with a quick menu to copy, save, edit or copy the text in them
+- **Text from the screen** (⌘⇧7): select an area and its text goes to the clipboard, recognized on your Mac
+- **Screen recording** with ProRes, HEVC or H.264, alpha channel and HDR, system audio and microphone
+- **Audio-only recording** to FLAC, WAV or M4A, with system audio and microphone mixed into one track
+- **Size limit**: after recording, Grably adds a copy under a size you choose (30 MB by default), compressing the video and leaving the audio untouched as long as it can. The original is kept.
+- **Area recording** with a timer, pause and stop next to the area
+- **Menu bar status**: compression progress as a ring around the icon, a checkmark when done, and a preview of the latest capture in the menu
+- **Private**: no tracking, no analytics, everything stays on your Mac
 
 ## Installation
 
-### Homebrew
+Download `Grably.zip` from [Releases](https://github.com/Kolbi007/Grably/releases/latest), unzip it and move `Grably.app` to Applications.
 
-```bash
-brew install bettercapture
-```
+Grably is not notarized by Apple yet, so macOS blocks it the first time it opens. To allow it:
 
-### Direct Download
+1. Open Grably and click **Done** in the warning.
+2. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Grably.
 
-Download the latest release from [GitHub Releases](https://github.com/jsattler/BetterCapture/releases/latest) and open `BetterCapture.dmg`.
+Grably then asks for **Screen Recording** permission, and **Microphone** permission if you record your microphone.
 
 **Requirements**: macOS 15.2 (Sequoia) or later
+
+### Build from source
+
+With Xcode installed:
+
+```bash
+git clone https://github.com/Kolbi007/Grably.git
+cd Grably
+scripts/build-local.sh
+```
+
+See the top of `scripts/build-local.sh` for how to keep permissions across rebuilds.
 
 ## Automation
 
 ### Command line
 
-BetterCapture includes a `bettercapture` command for scripts and AI agents. Turn on **Allow Command-Line Control** in Settings → Command Line first.
+Grably includes a `grably` command for scripts and AI agents. Turn on **Allow Command-Line Control** in Settings → Command Line first.
 
 ```bash
-bettercapture displays                                  # list displays, also: windows, apps
-bettercapture record --app com.apple.Safari --duration 30s --wait
-bettercapture record --area 0,0,1280,720 --name intro  # x,y,width,height in points
-bettercapture status                                    # recordings in progress and recently ended
-bettercapture stop intro                                # by ID or name; prints the saved file's path
-bettercapture stop --all
+grably displays                                  # list displays, also: windows, apps
+grably record --app com.apple.Safari --duration 30s --wait
+grably record --area 0,0,1280,720 --name intro  # x,y,width,height in points
+grably status                                    # recordings in progress and recently ended
+grably stop intro                                # by ID or name; prints the saved file's path
+grably stop --all
 ```
 
 Several recordings can run at once. Each gets an ID, and optionally a name, that `stop`, `pause`, `resume`, `wait` and `status` accept. Recordings started from the command line are separate from the one controlled in the menu bar.
 
-Every command accepts `--json`. Run `bettercapture --help` for all commands and exit codes, and `bettercapture skill show` for a guide written for AI agents.
+Every command accepts `--json`. Run `grably --help` for all commands and exit codes, and `grably skill show` for a guide written for AI agents.
 
-Homebrew puts the command on your `PATH`. Otherwise BetterCapture links it at `~/.local/bin/bettercapture`; Settings → Command Line shows whether your shell can find it. Shell completions: `bettercapture --generate-completion-script zsh` (or `bash`, `fish`).
+Grably links it at `~/.local/bin/grably`; Settings → Command Line shows whether your shell can find it. Shell completions: `grably --generate-completion-script zsh` (or `bash`, `fish`).
 
 ### URL scheme
 
-BetterCapture supports a custom URL scheme for external tools (Raycast, Shortcuts, Alfred):
+Grably supports a custom URL scheme for external tools (Raycast, Shortcuts, Alfred):
 
 | URL | Action |
 |---|---|
-| `bettercapture://toggle` | Stop recording if active; otherwise open content selection (Pick Content or Select Area) before recording |
-| `bettercapture://toggle-copy` | Same as `toggle`, but copies the saved recording to the clipboard when stopping |
-| `bettercapture://open-recordings` | Open the output folder in Finder |
+| `grably://toggle` | Stop recording if active; otherwise open content selection (Pick Content or Select Area) before recording |
+| `grably://toggle-copy` | Same as `toggle`, but copies the saved recording to the clipboard when stopping |
+| `grably://open-recordings` | Open the output folder in Finder |
 
 Example:
 
 ```bash
-open "bettercapture://toggle"
+open "grably://toggle"
 ```
 
 ## Contributing
 
-We welcome contributions of all kinds! Please see our [Contributing Guidelines](CONTRIBUTING.md) for more details on how to get involved.
-
-**Note**: Any issues or pull requests for feature requests submitted without prior discussion will be closed immediately.
+Bug reports and ideas are welcome in [Issues](https://github.com/Kolbi007/Grably/issues). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Acknowledgments
 
-Special thanks to these projects for their excellent work and inspiration:
+Grably is built on [**BetterCapture**](https://github.com/jsattler/BetterCapture) by Joshua Sattler, which provides the recording engine, codecs, content filters, presenter overlay and command line. Thanks also to the projects that inspired it:
 
 - [**QuickRecorder**](https://github.com/lihaoyun6/QuickRecorder)
 - [**Azayaka**](https://github.com/Mnpn/Azayaka)
@@ -99,4 +93,4 @@ Special thanks to these projects for their excellent work and inspiration:
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Grably's own code is licensed under the [Functional Source License 1.1 (FSL-1.1-MIT)](LICENSES/FSL-1.1-MIT.md): free to use, change and share for anything except a competing commercial product, and each version becomes MIT licensed two years after release. The code from BetterCapture remains under the [MIT license](LICENSES/MIT-BetterCapture.txt). See [LICENSE.md](LICENSE.md) for details and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the libraries Grably uses.
