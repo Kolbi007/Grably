@@ -530,6 +530,11 @@ struct AudioSettingsSection: View {
                 )
             }
 
+            // A .txt file of what was said, skipped for recordings without speech such as music
+            if #available(macOS 26, *) {
+                MenuBarToggle(name: "Transcribe Speech", isOn: $settings.transcribeSpeech)
+            }
+
             // Adds a compact copy that fits the limit, for uploading to Claude and similar
             MenuBarToggle(name: "Limit File Size", isOn: $settings.limitFileSize)
 

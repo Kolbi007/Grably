@@ -8,13 +8,16 @@
 
 ## Features
 
-- **Screenshots** of a display, window, app or area (⌘⇧1, ⌘⇧2), with a quick menu to copy, save, edit or copy the text in them
+- **Screenshots** of a display, window, app or area (⌘⇧1, ⌘⇧2), with a quick menu to copy, save, edit, pin or copy the text in them
+- **Markup editor**: arrows, boxes, highlights, text, and redaction that pixelates sensitive details beyond recognition
+- **Scrolling screenshots** (⌘⇧9): select an area and scroll, and Grably joins it into one tall image
+- **Pin to screen**: keep a screenshot floating above your windows for a minute
 - **Text from the screen** (⌘⇧7): select an area and its text goes to the clipboard, recognized on your Mac
-- **Screen recording** with ProRes, HEVC or H.264, alpha channel and HDR, system audio and microphone
-- **Audio-only recording** to FLAC, WAV or M4A, with system audio and microphone mixed into one track
-- **Size limit**: after recording, Grably adds a copy under a size you choose (30 MB by default), compressing the video and leaving the audio untouched as long as it can. The original is kept.
-- **Area recording** with a timer, pause and stop next to the area
-- **Menu bar status**: compression progress as a ring around the icon, a checkmark when done, and a preview of the latest capture in the menu
+- **Screen recording** with ProRes, HEVC or H.264, alpha channel and HDR, optional click highlights and keyboard shortcut overlay
+- **Audio-only recording** (⌘⇧8) to FLAC, WAV or M4A, from every app or just one, plus your microphone
+- **Transcripts**: recordings with speech get a `.txt` with timestamps beside them, made on your Mac. Music and other recordings without speech are skipped. Needs macOS 26 or later.
+- **Size limit**: recordings over a size you choose (30 MB by default) get a compressed copy, or are split into full-quality parts. The original is kept.
+- **Menu bar status**: progress as the icon's frame fills in, a checkmark when done, and the latest capture in the menu, ready to drag into a chat or email
 - **Private**: no tracking, no analytics, everything stays on your Mac
 
 ## Installation

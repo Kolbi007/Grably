@@ -642,6 +642,19 @@ final class SettingsStore {
         }
     }
 
+    /// Whether recordings with speech get a text transcript beside them
+    var transcribeSpeech: Bool {
+        get {
+            access(keyPath: \.transcribeSpeech)
+            return defaults.object(forKey: "transcribeSpeech") as? Bool ?? true
+        }
+        set {
+            withMutation(keyPath: \.transcribeSpeech) {
+                defaults.set(newValue, forKey: "transcribeSpeech")
+            }
+        }
+    }
+
     /// Whether screen recordings show a circle where the mouse is clicked
     var highlightClicks: Bool {
         get {

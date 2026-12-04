@@ -690,6 +690,8 @@ final class RecorderViewModel {
             var (outputURL, videoFrameCount) = try await assetWriter.finishWriting()
 
             let wasAudioOnly = audioOnlyDestination != nil
+            // The recording before any compact copy or split, which is what gets transcribed
+            var fullQualityURL: URL? = wasAudioOnly ? nil : outputURL
             if let destination = audioOnlyDestination {
                 audioOnlyDestination = nil
                 outputURL = await exportAudioOnlyRecording(
@@ -698,6 +700,10 @@ final class RecorderViewModel {
                     format: destination.format,
                     sizeLimitMB: destination.sizeLimitMB
                 )
+                // Transcribe the full-quality file, not a compact copy
+                if FileManager.default.fileExists(atPath: destination.url.path(percentEncoded: false)) {
+                    fullQualityURL = destination.url
+                }
             }
 
             state = .idle
@@ -728,6 +734,8 @@ final class RecorderViewModel {
                 copyFileToClipboard(outputURL)
             }
 
+            await transcribeIfSpeech(fullQualityURL ?? outputURL)
+
             settings.stopAccessingOutputDirectory()
 
         } catch {
@@ -738,6 +746,41 @@ final class RecorderViewModel {
             settings.stopAccessingOutputDirectory()
             notificationService.sendRecordingFailedNotification(error: error)
             logger.error("Failed to stop recording: \(error.localizedDescription)")
+        }
+    }
+
+    /// Writes a transcript beside a recording that has speech in it. Recordings without
+    /// speech, such as music, are checked first and skipped.
+    private func transcribeIfSpeech(_ url: URL) async {
+        guard settings.transcribeSpeech else { return }
+        guard #available(macOS 26, *) else { return }
+
+        let indicator = backgroundTaskIndicator
+        indicator.begin("Checking for speech", fileName: url.lastPathComponent)
+        defer { indicator.end() }
+
+        do {
+            let (speech, total) = try await SpeechTranscription.speechDuration(in: url)
+            guard SpeechTranscription.hasEnoughSpeech(speech: speech, total: total) else {
+                logger.info("Not transcribing \(url.lastPathComponent): \(Int(speech)) s of speech in \(Int(total)) s")
+                return
+            }
+
+            indicator.begin("Transcribing", fileName: url.lastPathComponent)
+            let segments = try await SpeechTranscription.transcribe(
+                url, locale: await SpeechTranscription.locale(), duration: total
+            ) { fraction in
+                Task { @MainActor in indicator.update(fraction: fraction) }
+            }
+            guard !segments.isEmpty else { return }
+
+            let transcriptURL = SettingsStore.availableURL(for: url.deletingPathExtension().appendingPathExtension("txt"))
+            try SpeechTranscription.text(for: segments, title: url.lastPathComponent)
+                .write(to: transcriptURL, atomically: true, encoding: .utf8)
+            logger.info("Saved transcript: \(transcriptURL.lastPathComponent)")
+            toast.show(.init(style: .success, title: "Transcript saved", detail: transcriptURL.lastPathComponent))
+        } catch {
+            logger.error("Failed to transcribe \(url.lastPathComponent): \(error.localizedDescription)")
         }
     }
 
