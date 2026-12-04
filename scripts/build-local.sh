@@ -19,7 +19,7 @@ SIGN_IDENTITY=${SIGN_IDENTITY:--}
 # Unsigned build; the app is signed below. The hardened runtime is left off because
 # Xcode signs the bundled Sparkle framework with a different identity.
 xcodebuild -project $REPO/Grably.xcodeproj -scheme Grably -configuration Release \
-  -derivedDataPath $DD CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" \
+  -destination 'generic/platform=macOS' -derivedDataPath $DD CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" \
   ENABLE_HARDENED_RUNTIME=NO build | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
 
 osascript -e 'tell application id "io.github.kolbi007.Grably" to quit' 2>/dev/null || true
