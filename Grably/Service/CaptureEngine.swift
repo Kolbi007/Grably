@@ -133,7 +133,13 @@ final class CaptureEngine: NSObject {
         // would only record the selected app's audio. Those styles get a dedicated
         // full-display audio stream instead; display captures already hear everything.
         let captureStyle = CaptureFilterStyle(filteredContent)
-        let needsDedicatedAudioStream = settings.captureSystemAudio && captureStyle != .display
+
+        // Fail before recording starts, rather than record silence, if the chosen app is gone
+        if settings.captureSystemAudio, !settings.systemAudioAppBundleID.isEmpty {
+            _ = try await SystemAudioStream.runningApplication(settings.systemAudioAppBundleID)
+        }
+        let needsDedicatedAudioStream = settings.captureSystemAudio
+            && (captureStyle != .display || !settings.systemAudioAppBundleID.isEmpty)
 
         let streamConfig = createStreamConfiguration(
             from: settings,
@@ -171,7 +177,7 @@ final class CaptureEngine: NSObject {
         isCapturing = true
 
         if needsDedicatedAudioStream {
-            await startSystemAudioStream()
+            await startSystemAudioStream(appBundleID: settings.systemAudioAppBundleID)
         }
 
         logger.info("Capture started successfully")
@@ -199,7 +205,8 @@ final class CaptureEngine: NSObject {
             throw CaptureError.failedToCreateStream
         }
 
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let filter = try await SystemAudioStream.audioFilter(
+            display: display, appBundleID: settings.captureSystemAudio ? settings.systemAudioAppBundleID : "")
 
         let config = SCStreamConfiguration()
         config.width = 2
@@ -261,9 +268,11 @@ final class CaptureEngine: NSObject {
     }
 
     /// Starts the dedicated system audio stream, keeping the recording alive if it fails
-    private func startSystemAudioStream() async {
+    private func startSystemAudioStream(appBundleID: String) async {
         do {
-            try await systemAudioStream.start(output: self, delegate: self, sampleQueue: audioSampleQueue)
+            try await systemAudioStream.start(
+                output: self, delegate: self, sampleQueue: audioSampleQueue,
+                appBundleID: appBundleID)
         } catch {
             logger.error("Failed to start system audio stream: \(error.localizedDescription)")
             delegate?.captureEngine(self, systemAudioDidFailWith: error)
@@ -378,6 +387,9 @@ final class CaptureEngine: NSObject {
 
         // Cursor visibility
         config.showsCursor = settings.showCursor
+
+        // A circle where the mouse is clicked, drawn by ScreenCaptureKit
+        config.showMouseClicks = settings.highlightClicks
 
         // Window shadows
         config.ignoreShadowsDisplay = !settings.showWindowShadows
@@ -525,6 +537,7 @@ enum CaptureError: LocalizedError, Equatable {
     case cameraPermissionDenied
     case selectedDisplayDisconnected
     case noAudioSourceEnabled
+    case audioAppNotRunning(String)
 
     var errorDescription: String? {
         switch self {
@@ -544,6 +557,8 @@ enum CaptureError: LocalizedError, Equatable {
             return "The selected display is no longer connected. Please select the content to capture again."
         case .noAudioSourceEnabled:
             return "Audio-only recording needs at least one audio source. Turn on System Audio or Microphone."
+        case .audioAppNotRunning(let name):
+            return "\(name) is not running, so its audio cannot be recorded. Open it or choose All Apps."
         }
     }
 }

@@ -101,6 +101,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        KeyboardShortcuts.onKeyUp(for: .toggleAudioRecording) { [viewModel] in
+            Task { @MainActor in
+                await viewModel.toggleAudioRecording()
+            }
+        }
+
+        KeyboardShortcuts.onKeyUp(for: .scrollingScreenshot) { [viewModel] in
+            Task { @MainActor in
+                await viewModel.scrollingScreenshot()
+            }
+        }
+
         logger.info("Registered global keyboard shortcuts")
     }
 

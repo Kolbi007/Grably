@@ -176,6 +176,23 @@ enum AudioOnlyFormat: String, CaseIterable, Identifiable {
     }
 }
 
+/// What to do with a recording that is over the size limit
+enum SizeLimitStrategy: String, CaseIterable, Identifiable {
+    /// One copy at a lower quality that fits
+    case compress
+    /// Several parts at full quality that each fit
+    case split
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .compress: "Compress"
+        case .split: "Split into Parts"
+        }
+    }
+}
+
 /// Frame rate options for recording
 enum FrameRate: Int, CaseIterable, Identifiable {
     case native = 0
@@ -595,6 +612,58 @@ final class SettingsStore {
         set {
             withMutation(keyPath: \.selectedCameraID) {
                 defaults.set(newValue, forKey: "selectedCameraID")
+            }
+        }
+    }
+
+    /// Whether recordings over the size limit get a compressed copy or are split into parts
+    var sizeLimitStrategy: SizeLimitStrategy {
+        get {
+            access(keyPath: \.sizeLimitStrategy)
+            return defaults.string(forKey: "sizeLimitStrategy").flatMap(SizeLimitStrategy.init(rawValue:)) ?? .compress
+        }
+        set {
+            withMutation(keyPath: \.sizeLimitStrategy) {
+                defaults.set(newValue.rawValue, forKey: "sizeLimitStrategy")
+            }
+        }
+    }
+
+    /// The app whose sound is recorded as system audio, or empty for every app
+    var systemAudioAppBundleID: String {
+        get {
+            access(keyPath: \.systemAudioAppBundleID)
+            return defaults.string(forKey: "systemAudioAppBundleID") ?? ""
+        }
+        set {
+            withMutation(keyPath: \.systemAudioAppBundleID) {
+                defaults.set(newValue, forKey: "systemAudioAppBundleID")
+            }
+        }
+    }
+
+    /// Whether screen recordings show a circle where the mouse is clicked
+    var highlightClicks: Bool {
+        get {
+            access(keyPath: \.highlightClicks)
+            return defaults.bool(forKey: "highlightClicks")
+        }
+        set {
+            withMutation(keyPath: \.highlightClicks) {
+                defaults.set(newValue, forKey: "highlightClicks")
+            }
+        }
+    }
+
+    /// Whether screen recordings show keyboard shortcuts pressed while recording
+    var showKeystrokes: Bool {
+        get {
+            access(keyPath: \.showKeystrokes)
+            return defaults.bool(forKey: "showKeystrokes")
+        }
+        set {
+            withMutation(keyPath: \.showKeystrokes) {
+                defaults.set(newValue, forKey: "showKeystrokes")
             }
         }
     }

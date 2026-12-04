@@ -13,6 +13,7 @@ enum ScreenshotAction {
     case save
     case edit
     case copyText
+    case pin
     case discard
 }
 
@@ -49,11 +50,15 @@ struct ScreenshotQuickMenuView: View {
                     actionButton("Copy Text", systemImage: "text.viewfinder", action: .copyText)
                         .keyboardShortcut("t")
                 }
-                actionButton("Discard", systemImage: "trash", action: .discard)
-                    .keyboardShortcut(.cancelAction)
+                HStack(spacing: 6) {
+                    actionButton("Pin", systemImage: "pin", action: .pin)
+                        .keyboardShortcut("p")
+                    actionButton("Discard", systemImage: "trash", action: .discard)
+                        .keyboardShortcut(.cancelAction)
+                }
             }
 
-            Text("⌘C copy · ⌘S save · ⌘E edit · ⌘T text · esc discard")
+            Text("⌘C copy · ⌘S save · ⌘E edit · ⌘T text · ⌘P pin · esc discard")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }

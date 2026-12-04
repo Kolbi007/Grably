@@ -94,6 +94,10 @@ final class RecorderViewModel {
     private let screenshotQuickMenu = ScreenshotQuickMenuCoordinator()
     private let toast = ToastCoordinator()
     private let areaRecordingControls = AreaRecordingControlsCoordinator()
+    private let keystrokeOverlay = KeystrokeOverlayCoordinator()
+    private let pinnedImages = PinnedImageCoordinator()
+    private let imageEditor = ImageEditorCoordinator()
+    private let scrollingCapture = ScrollingCaptureControlsCoordinator()
 
     /// Set when a screenshot was asked for before any content was selected, so it is taken
     /// as soon as the picker delivers a selection.
@@ -163,6 +167,16 @@ final class RecorderViewModel {
             case .selectArea:
                 await presentAreaSelection()
             }
+        }
+    }
+
+    /// Starts an audio-only recording, or stops whatever is being recorded
+    func toggleAudioRecording() async {
+        if isRecording {
+            await stopRecording()
+        } else {
+            settings.recordingMode = .audioOnly
+            await startRecording()
         }
     }
 
@@ -346,6 +360,55 @@ final class RecorderViewModel {
         }
     }
 
+    /// Lets the user select an area, then captures it repeatedly while they scroll and joins
+    /// the frames into one tall screenshot.
+    func scrollingScreenshot() async {
+        guard !isRecording else { return }
+        await presentAreaSelection(style: .instant)
+        guard isAreaSelection, let filter = selectedContentFilter,
+              let screenRect = selectedScreenRect, let screen = selectedScreen else { return }
+
+        recordingOverlay.dismiss()
+        selectionBorderFrame.show(screenRect: screenRect)
+
+        let state = ScrollingCaptureState()
+        scrollingCapture.show(around: screenRect, on: screen, state: state)
+        defer {
+            scrollingCapture.dismiss()
+            selectionBorderFrame.dismiss()
+        }
+
+        var stitcher = ScrollStitcher()
+        while state.result == nil {
+            do {
+                let frame = try await screenshotService.captureImage(
+                    filter, sourceRect: selectedSourceRect, settings: settings)
+                switch stitcher.add(frame) {
+                case .started, .added:
+                    state.isLost = false
+                case .lost:
+                    state.isLost = true
+                case .full:
+                    state.isFull = true
+                case .unchanged:
+                    break
+                }
+                state.height = stitcher.height
+            } catch {
+                notificationService.sendScreenshotFailedNotification(error: error)
+                logger.error("Scrolling capture failed: \(error.localizedDescription)")
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(120))
+        }
+
+        guard state.result == .done, let image = stitcher.image() else { return }
+        backgroundTaskIndicator.snap()
+        screenshotQuickMenu.show(image: image) { [weak self] action in
+            Task { await self?.handleScreenshotAction(action, image: image) }
+        }
+    }
+
     private func captureScreenshot() async {
         guard let filter = selectedContentFilter else { return }
 
@@ -399,11 +462,9 @@ final class RecorderViewModel {
             }
 
         case .edit:
-            // Preview's Markup tools edit the saved file in place
-            if let url = saveScreenshot(image) {
-                backgroundTaskIndicator.complete("Saved: \(url.lastPathComponent)", fileURL: url)
-                let preview = URL(filePath: "/System/Applications/Preview.app")
-                _ = try? await NSWorkspace.shared.open([url], withApplicationAt: preview, configuration: .init())
+            // The editor hands back the marked-up image with the action to finish with
+            imageEditor.open(image) { [weak self] action, edited in
+                Task { await self?.handleScreenshotAction(action, image: edited) }
             }
 
         case .copyText:
@@ -412,6 +473,9 @@ final class RecorderViewModel {
             } catch {
                 notificationService.sendScreenshotFailedNotification(error: error)
             }
+
+        case .pin:
+            pinnedImages.pin(image)
 
         case .discard:
             break
@@ -529,6 +593,15 @@ final class RecorderViewModel {
                 selectionBorderFrame.show(screenRect: screenRect)
             }
 
+            // Created after capture started, so it is not in the list of Grably windows
+            // left out of the recording
+            if settings.showKeystrokes, let screen = selectedScreen ?? NSScreen.main,
+               !keystrokeOverlay.start(on: screen) {
+                toast.show(.init(
+                    style: .warning, title: "Keystrokes need Accessibility access",
+                    detail: "Allow Grably in System Settings, then record again"))
+            }
+
             // Start timer
             startTimer()
 
@@ -605,6 +678,7 @@ final class RecorderViewModel {
         stopTimer()
         selectionBorderFrame.dismiss()
         areaRecordingControls.dismiss()
+        keystrokeOverlay.stop()
 
         do {
             // Stop capture and camera session
@@ -630,7 +704,9 @@ final class RecorderViewModel {
             recordingDuration = 0
 
             if !wasAudioOnly, videoFrameCount > 0, settings.limitFileSize {
-                outputURL = await compactVideoCopyIfNeeded(of: outputURL, sizeLimitMB: settings.fileSizeLimitMB)
+                outputURL = settings.sizeLimitStrategy == .split
+                    ? await splitIfNeeded(outputURL, sizeLimitMB: settings.fileSizeLimitMB)
+                    : await compactVideoCopyIfNeeded(of: outputURL, sizeLimitMB: settings.fileSizeLimitMB)
             }
 
             logger.info("Recording stopped and saved to: \(outputURL.lastPathComponent)")
@@ -687,7 +763,9 @@ final class RecorderViewModel {
             }
 
             var resultURL = destinationURL
-            if let sizeLimitMB {
+            if let sizeLimitMB, settings.sizeLimitStrategy == .split {
+                resultURL = await splitIfNeeded(destinationURL, sizeLimitMB: sizeLimitMB)
+            } else if let sizeLimitMB {
                 resultURL = await compactCopyIfNeeded(
                     of: destinationURL, from: intermediateURL, sizeLimitMB: sizeLimitMB)
             }
@@ -736,6 +814,27 @@ final class RecorderViewModel {
         } catch {
             logger.error("Failed to create compact copy: \(error.localizedDescription)")
             try? FileManager.default.removeItem(at: compactURL)
+            return fileURL
+        }
+    }
+
+    /// Splits a recording that is over the size limit into full-quality parts beside it. The
+    /// original is kept.
+    /// - Returns: The first part, or the original if it already fits or splitting failed.
+    private func splitIfNeeded(_ fileURL: URL, sizeLimitMB: Int) async -> URL {
+        let indicator = backgroundTaskIndicator
+        indicator.begin("Splitting into parts under \(sizeLimitMB) MB", fileName: fileURL.lastPathComponent)
+        defer { indicator.end() }
+        do {
+            let parts = try await FileSplitter.split(fileURL, maxBytes: sizeLimitMB * 1_000_000) { fraction in
+                Task { @MainActor in indicator.update(fraction: fraction) }
+            }
+            if !parts.isEmpty {
+                logger.info("Split recording into \(parts.count) parts")
+            }
+            return parts.first ?? fileURL
+        } catch {
+            logger.error("Failed to split recording: \(error.localizedDescription)")
             return fileURL
         }
     }

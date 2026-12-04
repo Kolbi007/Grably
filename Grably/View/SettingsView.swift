@@ -101,7 +101,9 @@ struct ShortcutsSettingsView: View {
             Section("Screenshots") {
                 KeyboardShortcuts.Recorder("Take Screenshot", name: .takeScreenshot)
                 KeyboardShortcuts.Recorder("Screenshot Area", name: .screenshotArea)
+                KeyboardShortcuts.Recorder("Scrolling Screenshot", name: .scrollingScreenshot)
                 KeyboardShortcuts.Recorder("Copy Text from Area (OCR)", name: .recognizeText)
+                KeyboardShortcuts.Recorder("Start/Stop Audio Recording", name: .toggleAudioRecording)
             }
 
             Section {

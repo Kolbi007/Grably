@@ -16,4 +16,6 @@ extension KeyboardShortcuts.Name {
     static let takeScreenshot = Self("takeScreenshot", default: .init(.one, modifiers: [.command, .shift]))
     static let screenshotArea = Self("screenshotArea", default: .init(.two, modifiers: [.command, .shift]))
     static let recognizeText = Self("recognizeText", default: .init(.seven, modifiers: [.command, .shift]))
+    static let toggleAudioRecording = Self("toggleAudioRecording", default: .init(.eight, modifiers: [.command, .shift]))
+    static let scrollingScreenshot = Self("scrollingScreenshot", default: .init(.nine, modifiers: [.command, .shift]))
 }

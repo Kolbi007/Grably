@@ -445,6 +445,8 @@ struct VideoSettingsSection: View {
             MenuBarExpandableSection(title: "More Video Settings") {
                 MenuBarToggle(name: "Show Cursor", isOn: $settings.showCursor)
                 MenuBarToggle(name: "Show Cursor in Screenshots", isOn: $settings.screenshotShowsCursor)
+                MenuBarToggle(name: "Highlight Clicks", isOn: $settings.highlightClicks)
+                MenuBarToggle(name: "Show Keyboard Shortcuts", isOn: $settings.showKeystrokes)
                 MenuBarToggle(name: "Show Wallpaper", isOn: $settings.showWallpaper)
                 MenuBarToggle(name: "Show Menu Bar", isOn: $settings.showMenuBar)
                 MenuBarToggle(name: "Show Dock", isOn: $settings.showDock)
@@ -508,6 +510,15 @@ struct AudioSettingsSection: View {
             // System Audio Toggle
             MenuBarToggle(name: "Capture System Audio", isOn: $settings.captureSystemAudio)
 
+            // Every app's sound, or just one app's, such as a call without notification sounds
+            if settings.captureSystemAudio {
+                MenuBarExpandablePicker(
+                    name: "Audio From",
+                    selection: $settings.systemAudioAppBundleID,
+                    options: AudioSourceApps.options(including: settings.systemAudioAppBundleID)
+                )
+            }
+
             // Microphone Toggle
             MenuBarToggle(name: "Capture Microphone", isOn: $settings.captureMicrophone)
 
@@ -527,6 +538,12 @@ struct AudioSettingsSection: View {
                     name: "Size Limit",
                     selection: $settings.fileSizeLimitMB,
                     options: [10, 25, 30, 50, 100].map { (value: $0, label: "\($0) MB") }
+                )
+
+                MenuBarExpandablePicker(
+                    name: "When Over Limit",
+                    selection: $settings.sizeLimitStrategy,
+                    options: SizeLimitStrategy.allCases.map { (value: $0, label: $0.label) }
                 )
             }
 

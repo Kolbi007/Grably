@@ -55,7 +55,8 @@ final class SystemAudioStream {
     func start(
         output: SCStreamOutput,
         delegate: SCStreamDelegate,
-        sampleQueue: DispatchQueue
+        sampleQueue: DispatchQueue,
+        appBundleID: String = ""
     ) async throws {
         guard stream == nil else { return }
 
@@ -66,7 +67,7 @@ final class SystemAudioStream {
         }
 
         // Audio is not display-scoped, so any connected display yields full system audio.
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let filter = try await Self.audioFilter(display: display, appBundleID: appBundleID)
         let newStream = SCStream(filter: filter, configuration: makeConfiguration(), delegate: delegate)
 
         try newStream.addStreamOutput(output, type: .audio, sampleHandlerQueue: sampleQueue)
@@ -80,6 +81,29 @@ final class SystemAudioStream {
         stream = newStream
         streamIdentity = ObjectIdentifier(newStream)
         logger.info("Dedicated system audio stream started on display \(display.displayID)")
+    }
+
+    /// A filter that hears every app, or only the app with the given bundle ID.
+    ///
+    /// A stream's audio comes from the apps its filter includes, so including just one app
+    /// records just that app's sound.
+    static func audioFilter(display: SCDisplay, appBundleID: String) async throws -> SCContentFilter {
+        guard !appBundleID.isEmpty else {
+            return SCContentFilter(display: display, excludingWindows: [])
+        }
+        let app = try await runningApplication(appBundleID)
+        return SCContentFilter(display: display, including: [app], exceptingWindows: [])
+    }
+
+    /// The running app with the given bundle ID, also when none of its windows are on screen
+    static func runningApplication(_ bundleID: String) async throws -> SCRunningApplication {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        guard let app = content.applications.first(where: { $0.bundleIdentifier == bundleID }) else {
+            let name = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+                .map { FileManager.default.displayName(atPath: $0.path(percentEncoded: false)) } ?? bundleID
+            throw CaptureError.audioAppNotRunning(name.replacing(".app", with: ""))
+        }
+        return app
     }
 
     /// Stops the stream, if it is running.

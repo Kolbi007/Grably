@@ -8,9 +8,10 @@
 import SwiftUI
 
 /// Shows the capture that was just saved in the menu's preview field. Clicking it opens
-/// the file.
+/// the file; dragging it drops the file into another app, such as a chat or an email.
 struct RecentCapturePreviewView: View {
     let preview: CapturePreview
+    let fileURL: URL
     let onOpen: () -> Void
 
     @State private var isHovered = false
@@ -33,7 +34,7 @@ struct RecentCapturePreviewView: View {
                 }
 
                 if isHovered {
-                    Label("Open", systemImage: preview.kind == .image ? "eye.fill" : "play.fill")
+                    Label("Click to open · drag to share", systemImage: preview.kind == .image ? "eye.fill" : "play.fill")
                         .font(.callout)
                         .bold()
                         .padding(.horizontal, 12)
@@ -52,6 +53,15 @@ struct RecentCapturePreviewView: View {
                 }
             }
             .contentShape(.rect)
+            .onDrag {
+                NSItemProvider(contentsOf: fileURL) ?? NSItemProvider()
+            } preview: {
+                Image(decorative: preview.image, scale: 1)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 160)
+                    .clipShape(.rect(cornerRadius: 6))
+            }
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }

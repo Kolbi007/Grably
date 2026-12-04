@@ -91,6 +91,14 @@ struct MenuBarView: View {
                         }
                     }
 
+                    MenuBarActionButton(title: "Scrolling Screenshot", systemImage: "arrow.down.doc") {
+                        dismiss()
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(250))
+                            await viewModel.scrollingScreenshot()
+                        }
+                    }
+
                     MenuBarActionButton(title: "Copy Text from Area", systemImage: "text.viewfinder") {
                         dismiss()
                         Task {
@@ -113,7 +121,7 @@ struct MenuBarView: View {
 
             // Audio Only has no preview field, so the latest recording gets its own
             if isAudioOnly, let recentPreview, let recentFile = viewModel.backgroundTaskIndicator.recentlySavedFile {
-                RecentCapturePreviewView(preview: recentPreview) {
+                RecentCapturePreviewView(preview: recentPreview, fileURL: recentFile) {
                     NSWorkspace.shared.open(recentFile)
                     dismiss()
                 }
@@ -127,7 +135,7 @@ struct MenuBarView: View {
 
                 // Preview: what was just captured, else the selected content
                 if let recentPreview, let recentFile = viewModel.backgroundTaskIndicator.recentlySavedFile {
-                    RecentCapturePreviewView(preview: recentPreview) {
+                    RecentCapturePreviewView(preview: recentPreview, fileURL: recentFile) {
                         NSWorkspace.shared.open(recentFile)
                         dismiss()
                     }
