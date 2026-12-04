@@ -103,6 +103,17 @@ enum AssetWriterSettings {
         return videoSettings
     }
 
+    /// 32-bit float PCM, used for the intermediate file of audio-only recordings.
+    static let losslessAudio: [String: Any] = [
+        AVFormatIDKey: kAudioFormatLinearPCM,
+        AVSampleRateKey: 48000,
+        AVNumberOfChannelsKey: 2,
+        AVLinearPCMBitDepthKey: 32,
+        AVLinearPCMIsFloatKey: true,
+        AVLinearPCMIsBigEndianKey: false,
+        AVLinearPCMIsNonInterleaved: false
+    ]
+
     /// Builds the audio output settings shared by the system audio and microphone tracks.
     static func audio(from settings: SettingsStore) -> [String: Any] {
         switch settings.audioCodec {

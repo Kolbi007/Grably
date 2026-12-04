@@ -435,58 +435,58 @@ struct VideoSettingsSection: View {
         VStack(spacing: 0) {
             SectionHeader(title: "Video")
 
-            // Content Filter Section
-            MenuBarExpandableSection(title: "Content Filter") {
-                MenuBarToggle(name: "Show Cursor", isOn: $settings.showCursor)
-                MenuBarToggle(name: "Show Wallpaper", isOn: $settings.showWallpaper)
-                MenuBarToggle(name: "Show Menu Bar", isOn: $settings.showMenuBar)
-                MenuBarToggle(name: "Show Dock", isOn: $settings.showDock)
-                MenuBarToggle(name: "Show Window Shadows", isOn: $settings.showWindowShadows)
-                MenuBarToggle(name: "Show BetterCapture", isOn: $settings.showBetterCapture)
-            }
-
-            // Frame Rate Picker
+            // Only the frame rate is changed often; the rest waits behind "More"
             MenuBarExpandablePicker(
                 name: "Frame Rate",
                 selection: $settings.frameRate,
                 options: FrameRate.allCases.map { ($0, $0.displayName) }
             )
 
-            // Video Codec Picker (shows all codecs, disables incompatible ones)
-            MenuBarExpandablePicker(
-                name: "Codec",
-                selection: $settings.videoCodec,
-                optionsWithState: VideoCodec.allCases.map { codec in
-                    let isSupported = settings.containerFormat.supportedVideoCodecs.contains(codec)
-                    return PickerOption(
-                        value: codec,
-                        label: codec.rawValue,
-                        isDisabled: !isSupported,
-                        disabledMessage: isSupported ? nil : "Not supported for \(settings.containerFormat.rawValue.uppercased())"
-                    )
-                }
-            )
+            MenuBarExpandableSection(title: "More Video Settings") {
+                MenuBarToggle(name: "Show Cursor", isOn: $settings.showCursor)
+                MenuBarToggle(name: "Show Cursor in Screenshots", isOn: $settings.screenshotShowsCursor)
+                MenuBarToggle(name: "Show Wallpaper", isOn: $settings.showWallpaper)
+                MenuBarToggle(name: "Show Menu Bar", isOn: $settings.showMenuBar)
+                MenuBarToggle(name: "Show Dock", isOn: $settings.showDock)
+                MenuBarToggle(name: "Show Window Shadows", isOn: $settings.showWindowShadows)
+                MenuBarToggle(name: "Show BetterCapture", isOn: $settings.showBetterCapture)
 
-            // Container Format Picker
-            MenuBarExpandablePicker(
-                name: "Container",
-                selection: $settings.containerFormat,
-                options: ContainerFormat.allCases.map { ($0, $0.rawValue.uppercased()) }
-            )
+                // Video Codec Picker (shows all codecs, disables incompatible ones)
+                MenuBarExpandablePicker(
+                    name: "Codec",
+                    selection: $settings.videoCodec,
+                    optionsWithState: VideoCodec.allCases.map { codec in
+                        let isSupported = settings.containerFormat.supportedVideoCodecs.contains(codec)
+                        return PickerOption(
+                            value: codec,
+                            label: codec.rawValue,
+                            isDisabled: !isSupported,
+                            disabledMessage: isSupported ? nil : "Not supported for \(settings.containerFormat.rawValue.uppercased())"
+                        )
+                    }
+                )
 
-            // Alpha Channel Toggle (disabled if codec doesn't support or container doesn't support)
-            MenuBarToggle(
-                name: "Capture Alpha Channel",
-                isOn: $settings.captureAlphaChannel,
-                isDisabled: !settings.videoCodec.canToggleAlpha || !settings.containerFormat.supportsAlphaChannel
-            )
+                // Container Format Picker
+                MenuBarExpandablePicker(
+                    name: "Container",
+                    selection: $settings.containerFormat,
+                    options: ContainerFormat.allCases.map { ($0, $0.rawValue.uppercased()) }
+                )
 
-            // HDR Recording Toggle (disabled for codecs that don't support HDR)
-            MenuBarToggle(
-                name: "HDR Recording",
-                isOn: $settings.captureHDR,
-                isDisabled: !settings.videoCodec.supportsHDR
-            )
+                // Alpha Channel Toggle (disabled if codec doesn't support or container doesn't support)
+                MenuBarToggle(
+                    name: "Capture Alpha Channel",
+                    isOn: $settings.captureAlphaChannel,
+                    isDisabled: !settings.videoCodec.canToggleAlpha || !settings.containerFormat.supportsAlphaChannel
+                )
+
+                // HDR Recording Toggle (disabled for codecs that don't support HDR)
+                MenuBarToggle(
+                    name: "HDR Recording",
+                    isOn: $settings.captureHDR,
+                    isDisabled: !settings.videoCodec.supportsHDR
+                )
+            }
         }
     }
 }
@@ -519,20 +519,43 @@ struct AudioSettingsSection: View {
                 )
             }
 
-            // Audio Codec Picker (shows all codecs, disables incompatible ones)
-            MenuBarExpandablePicker(
-                name: "Audio Codec",
-                selection: $settings.audioCodec,
-                optionsWithState: AudioCodec.allCases.map { codec in
-                    let isSupported = settings.containerFormat.supportedAudioCodecs.contains(codec)
-                    return PickerOption(
-                        value: codec,
-                        label: codec.rawValue,
-                        isDisabled: !isSupported,
-                        disabledMessage: isSupported ? nil : "Not supported for \(settings.containerFormat.rawValue.uppercased())"
+            // Adds a compact copy that fits the limit, for uploading to Claude and similar
+            MenuBarToggle(name: "Limit File Size", isOn: $settings.limitFileSize)
+
+            if settings.limitFileSize {
+                MenuBarExpandablePicker(
+                    name: "Size Limit",
+                    selection: $settings.fileSizeLimitMB,
+                    options: [10, 25, 30, 50, 100].map { (value: $0, label: "\($0) MB") }
+                )
+            }
+
+            // The file format is set once and rarely changed
+            MenuBarExpandableSection(title: "More Audio Settings") {
+                if settings.isAudioOnly {
+                    // Audio-only recordings are mixed to one track and saved in this format
+                    MenuBarExpandablePicker(
+                        name: "File Format",
+                        selection: $settings.audioOnlyFormat,
+                        options: AudioOnlyFormat.allCases.map { (value: $0, label: $0.label) }
+                    )
+                } else {
+                    // Audio Codec Picker (shows all codecs, disables incompatible ones)
+                    MenuBarExpandablePicker(
+                        name: "Audio Codec",
+                        selection: $settings.audioCodec,
+                        optionsWithState: AudioCodec.allCases.map { codec in
+                            let isSupported = settings.containerFormat.supportedAudioCodecs.contains(codec)
+                            return PickerOption(
+                                value: codec,
+                                label: codec.rawValue,
+                                isDisabled: !isSupported,
+                                disabledMessage: isSupported ? nil : "Not supported for \(settings.containerFormat.rawValue.uppercased())"
+                            )
+                        }
                     )
                 }
-            )
+            }
         }
     }
 }

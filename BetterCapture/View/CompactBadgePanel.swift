@@ -132,13 +132,17 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Mirrors ``MenuBarLabel``: record icon, timer while recording, orange pause icon while paused
+    /// Mirrors ``MenuBarLabel``: record icon, timer while recording, orange pause icon while
+    /// paused, progress ring while a recording is converted or compressed
     private func updateStatusItemLabel() {
         // Read the state before the guard, so observation keeps tracking it while no item exists
         let isPaused = viewModel.isPaused
         let isRecording = viewModel.isRecording
         let formattedDuration = viewModel.formattedDuration
         let recordingDuration = viewModel.recordingDuration
+        let backgroundActivity = viewModel.backgroundTaskIndicator.activity
+        let completionTime = viewModel.backgroundTaskIndicator.completionTime
+        let shutterClosure = viewModel.backgroundTaskIndicator.shutterClosure
 
         guard let button = statusItem?.button else { return }
 
@@ -148,12 +152,20 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
                 .withSymbolConfiguration(configuration)
         } else if isRecording {
             button.image = MenuBarTimerImage.make(text: formattedDuration, recordingDuration: recordingDuration)
+        } else if let shutterClosure {
+            button.image = MenuBarProgressImage.shutter(closure: shutterClosure)
+        } else if let backgroundActivity {
+            button.image = MenuBarProgressImage.make(fraction: backgroundActivity.fraction)
+        } else if let completionTime {
+            button.image = MenuBarProgressImage.completion(at: completionTime)
         } else {
             button.image = NSImage(systemSymbolName: "record.circle", accessibilityDescription: "BetterCapture")
         }
     }
 
     @objc private func statusItemClicked() {
+        // Right after saving, a click shows the file instead of opening the panel
+        guard !viewModel.backgroundTaskIndicator.revealRecentFile() else { return }
         visibility.toggle()
         updatePanel()
     }

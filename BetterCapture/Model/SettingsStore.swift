@@ -142,6 +142,40 @@ enum AudioCodec: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// What a recording captures
+enum RecordingMode: String, CaseIterable, Identifiable {
+    case screenAndAudio
+    case audioOnly
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .screenAndAudio: "Screen + Audio"
+        case .audioOnly: "Audio Only"
+        }
+    }
+}
+
+/// File format of audio-only recordings
+enum AudioOnlyFormat: String, CaseIterable, Identifiable {
+    case flac
+    case wav
+    case m4a
+
+    var id: String { rawValue }
+
+    var fileExtension: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .flac: "FLAC (lossless)"
+        case .wav: "WAV (lossless)"
+        case .m4a: "M4A / AAC (small)"
+        }
+    }
+}
+
 /// Frame rate options for recording
 enum FrameRate: Int, CaseIterable, Identifiable {
     case native = 0
@@ -408,6 +442,67 @@ final class SettingsStore {
         return .hdr10Manual
     }
 
+    // MARK: - Recording Mode
+
+    var recordingMode: RecordingMode {
+        get {
+            access(keyPath: \.recordingMode)
+            return defaults.string(forKey: "recordingMode").flatMap(RecordingMode.init(rawValue:)) ?? .screenAndAudio
+        }
+        set {
+            withMutation(keyPath: \.recordingMode) {
+                defaults.set(newValue.rawValue, forKey: "recordingMode")
+            }
+        }
+    }
+
+    var isAudioOnly: Bool {
+        recordingMode == .audioOnly
+    }
+
+    var audioOnlyFormat: AudioOnlyFormat {
+        get {
+            access(keyPath: \.audioOnlyFormat)
+            return defaults.string(forKey: "audioOnlyFormat").flatMap(AudioOnlyFormat.init(rawValue:)) ?? .flac
+        }
+        set {
+            withMutation(keyPath: \.audioOnlyFormat) {
+                defaults.set(newValue.rawValue, forKey: "audioOnlyFormat")
+            }
+        }
+    }
+
+    /// Whether recordings over `fileSizeLimitMB` also get a compact copy that fits
+    var limitFileSize: Bool {
+        get {
+            access(keyPath: \.limitFileSize)
+            return defaults.object(forKey: "limitFileSize") as? Bool ?? true
+        }
+        set {
+            withMutation(keyPath: \.limitFileSize) {
+                defaults.set(newValue, forKey: "limitFileSize")
+            }
+        }
+    }
+
+    /// The size limit, in megabytes, for the compact copy of recordings
+    var fileSizeLimitMB: Int {
+        get {
+            access(keyPath: \.fileSizeLimitMB)
+            return defaults.object(forKey: "fileSizeLimitMB") as? Int ?? 30
+        }
+        set {
+            withMutation(keyPath: \.fileSizeLimitMB) {
+                defaults.set(newValue, forKey: "fileSizeLimitMB")
+            }
+        }
+    }
+
+    /// The file extension of a new recording
+    func outputFileExtension(audioOnly: Bool) -> String {
+        audioOnly ? audioOnlyFormat.fileExtension : containerFormat.fileExtension
+    }
+
     // MARK: - Audio Settings
 
     var captureMicrophone: Bool {
@@ -505,6 +600,19 @@ final class SettingsStore {
     }
 
     // MARK: - Content Filter Settings
+
+    /// Screenshots leave the pointer out by default, as macOS's own screenshots do
+    var screenshotShowsCursor: Bool {
+        get {
+            access(keyPath: \.screenshotShowsCursor)
+            return defaults.bool(forKey: "screenshotShowsCursor")
+        }
+        set {
+            withMutation(keyPath: \.screenshotShowsCursor) {
+                defaults.set(newValue, forKey: "screenshotShowsCursor")
+            }
+        }
+    }
 
     var showCursor: Bool {
         get {
@@ -766,16 +874,16 @@ final class SettingsStore {
     // MARK: - Helper Methods
 
     /// Generates a filename based on the current timestamp
-    func generateFilename() -> String {
+    func generateFilename(audioOnly: Bool = false) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd-HH.mm.ss"
         let timestamp = formatter.string(from: Date())
-        return "BetterCapture_\(timestamp).\(containerFormat.fileExtension)"
+        return "BetterCapture_\(timestamp).\(outputFileExtension(audioOnly: audioOnly))"
     }
 
     /// Returns the full output URL for a new recording
-    func generateOutputURL() -> URL {
-        Self.availableURL(for: outputDirectory.appending(path: generateFilename()))
+    func generateOutputURL(audioOnly: Bool = false) -> URL {
+        Self.availableURL(for: outputDirectory.appending(path: generateFilename(audioOnly: audioOnly)))
     }
 
     /// The URL itself if no file exists there yet, otherwise the first free one with a number

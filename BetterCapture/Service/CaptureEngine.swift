@@ -8,6 +8,7 @@
 import Foundation
 import ScreenCaptureKit
 import OSLog
+import AppKit
 
 /// Delegate protocol for receiving capture events (non-sample buffer events)
 @MainActor
@@ -44,6 +45,7 @@ final class CaptureEngine: NSObject {
 
     private var stream: SCStream?
     private let systemAudioStream = SystemAudioStream()
+    private let discardedVideoOutput = DiscardedVideoOutput()
     private let picker = SCContentSharingPicker.shared
     private let contentFilterService = ContentFilterService()
 
@@ -173,6 +175,67 @@ final class CaptureEngine: NSObject {
         }
 
         logger.info("Capture started successfully")
+    }
+
+    /// Starts an audio-only capture: system audio and/or microphone, with no content selection
+    /// and no video track.
+    ///
+    /// ScreenCaptureKit has no audio-only stream, so this attaches a full-display filter to a
+    /// throwaway 2x2, 1 fps video configuration and discards its frames.
+    /// - Parameter settings: The settings store containing capture configuration
+    func startAudioOnlyCapture(with settings: SettingsStore) async throws {
+        guard settings.captureSystemAudio || settings.captureMicrophone else {
+            throw CaptureError.noAudioSourceEnabled
+        }
+
+        try await verifyPermissions(for: settings)
+
+        let content = try await SCShareableContent.current
+        let mainDisplayID = NSScreen.main?
+            .deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+        guard let display = content.displays.first(where: { $0.displayID == mainDisplayID })
+            ?? content.displays.first
+        else {
+            throw CaptureError.failedToCreateStream
+        }
+
+        let filter = SCContentFilter(display: display, excludingWindows: [])
+
+        let config = SCStreamConfiguration()
+        config.width = 2
+        config.height = 2
+        config.minimumFrameInterval = CMTime(value: 1, timescale: 1)
+        config.showsCursor = false
+        config.queueDepth = 3
+        config.capturesAudio = settings.captureSystemAudio
+        config.excludesCurrentProcessAudio = true
+        config.sampleRate = 48000
+        config.channelCount = 2
+        config.captureMicrophone = settings.captureMicrophone
+        if let microphoneID = settings.selectedMicrophoneID {
+            config.microphoneCaptureDeviceID = microphoneID
+        }
+
+        let newStream = SCStream(filter: filter, configuration: config, delegate: self)
+        try newStream.addStreamOutput(discardedVideoOutput, type: .screen, sampleHandlerQueue: videoSampleQueue)
+
+        if settings.captureSystemAudio {
+            try newStream.addStreamOutput(self, type: .audio, sampleHandlerQueue: audioSampleQueue)
+        }
+        if settings.captureMicrophone {
+            try newStream.addStreamOutput(self, type: .microphone, sampleHandlerQueue: microphoneSampleQueue)
+        }
+
+        stream = newStream
+        do {
+            try await newStream.startCapture()
+        } catch {
+            stream = nil
+            throw error
+        }
+        isCapturing = true
+
+        logger.info("Audio-only capture started (system audio: \(settings.captureSystemAudio), microphone: \(settings.captureMicrophone))")
     }
 
     /// Ensures the permissions the requested capture needs are granted, prompting if they are not
@@ -461,6 +524,7 @@ enum CaptureError: LocalizedError, Equatable {
     case microphonePermissionDenied
     case cameraPermissionDenied
     case selectedDisplayDisconnected
+    case noAudioSourceEnabled
 
     var errorDescription: String? {
         switch self {
@@ -478,6 +542,8 @@ enum CaptureError: LocalizedError, Equatable {
             return "Camera permission is required for Presenter Overlay. Please grant permission in System Settings → Privacy & Security → Camera, or turn off Presenter Overlay."
         case .selectedDisplayDisconnected:
             return "The selected display is no longer connected. Please select the content to capture again."
+        case .noAudioSourceEnabled:
+            return "Audio-only recording needs at least one audio source. Turn on System Audio or Microphone."
         }
     }
 }

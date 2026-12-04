@@ -98,6 +98,12 @@ struct ShortcutsSettingsView: View {
                 KeyboardShortcuts.Recorder("Pause / Resume Recording", name: .togglePause)
             }
 
+            Section("Screenshots") {
+                KeyboardShortcuts.Recorder("Take Screenshot", name: .takeScreenshot)
+                KeyboardShortcuts.Recorder("Screenshot Area", name: .screenshotArea)
+                KeyboardShortcuts.Recorder("Copy Text from Area (OCR)", name: .recognizeText)
+            }
+
             Section {
                 KeyboardShortcuts.Recorder("Select Content", name: .selectContent)
                 KeyboardShortcuts.Recorder("Select Area", name: .selectArea)
@@ -232,6 +238,10 @@ struct VideoSettingsView: View {
                 Toggle("Show Menu Bar", isOn: $settings.showMenuBar)
                 Toggle("Show Dock", isOn: $settings.showDock)
                 Toggle("Show BetterCapture", isOn: $settings.showBetterCapture)
+            }
+
+            Section("Screenshots") {
+                Toggle("Show Cursor in Screenshots", isOn: $settings.screenshotShowsCursor)
             }
 
             Section("Window Capture") {

@@ -109,7 +109,8 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     ///   - url: The output file URL
     ///   - settings: The settings store containing encoding configuration
     ///   - videoSize: The dimensions of the video
-    func setup(url: URL, settings: SettingsStore, videoSize: CGSize) throws {
+    ///   - includesVideo: Whether to write a video track. Audio-only recordings leave it out.
+    func setup(url: URL, settings: SettingsStore, videoSize: CGSize, includesVideo: Bool = true) throws {
         // Ensure output directory exists
         let directory = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -120,7 +121,9 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         }
 
         // Create asset writer
-        let fileType = settings.containerFormat == .mov ? AVFileType.mov : AVFileType.mp4
+        // Follow the URL rather than the container setting: the intermediate file of an
+        // audio-only recording is always a QuickTime movie.
+        let fileType: AVFileType = url.pathExtension == "mp4" ? .mp4 : .mov
         assetWriter = try AVAssetWriter(outputURL: url, fileType: fileType)
 
         guard let assetWriter else {
@@ -132,9 +135,11 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         gridFrameRate = CMTimeScale(settings.frameRate.effectiveFrameRate)
 
         // Configure video input
-        let videoSettings = AssetWriterSettings.video(from: settings, size: videoSize)
-        videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
-        videoInput?.expectsMediaDataInRealTime = true
+        if includesVideo {
+            let videoSettings = AssetWriterSettings.video(from: settings, size: videoSize)
+            videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+            videoInput?.expectsMediaDataInRealTime = true
+        }
         // 600 is evenly divisible by every supported frame rate, so grid times are
         // representable exactly and no rounding is introduced by the writer.
         videoInput?.mediaTimeScale = 600
@@ -160,9 +165,14 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
             )
         }
 
+        // Audio-only recordings are written losslessly and encoded to their final format
+        // afterwards by AudioOnlyExporter, so they always use PCM here.
+        let audioSettings = includesVideo
+            ? AssetWriterSettings.audio(from: settings)
+            : AssetWriterSettings.losslessAudio
+
         // Configure audio input for system audio
         if settings.captureSystemAudio {
-            let audioSettings = AssetWriterSettings.audio(from: settings)
             audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
             audioInput?.expectsMediaDataInRealTime = true
 
@@ -173,7 +183,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
 
         // Configure microphone input as separate track
         if settings.captureMicrophone {
-            let micSettings = AssetWriterSettings.audio(from: settings)
+            let micSettings = audioSettings
             microphoneInput = AVAssetWriterInput(mediaType: .audio, outputSettings: micSettings)
             microphoneInput?.expectsMediaDataInRealTime = true
 

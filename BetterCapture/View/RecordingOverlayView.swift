@@ -80,6 +80,13 @@ struct RecordingOverlayView: View {
             }
             .buttonStyle(OverlayButtonStyle(labelColor: .green, weight: .semibold))
 
+            Button("Take Screenshot", systemImage: "camera") {
+                Task {
+                    await viewModel.takeScreenshot()
+                }
+            }
+            .buttonStyle(OverlayButtonStyle(labelColor: .primary, weight: .medium))
+
             Button("Dismiss") {
                 onDismiss()
             }

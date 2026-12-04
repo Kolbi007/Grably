@@ -83,6 +83,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        KeyboardShortcuts.onKeyUp(for: .takeScreenshot) { [viewModel] in
+            Task { @MainActor in
+                await viewModel.takeScreenshot()
+            }
+        }
+
+        KeyboardShortcuts.onKeyUp(for: .screenshotArea) { [viewModel] in
+            Task { @MainActor in
+                await viewModel.screenshotArea()
+            }
+        }
+
+        KeyboardShortcuts.onKeyUp(for: .recognizeText) { [viewModel] in
+            Task { @MainActor in
+                await viewModel.recognizeTextInArea()
+            }
+        }
+
         logger.info("Registered global keyboard shortcuts")
     }
 

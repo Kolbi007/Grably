@@ -66,6 +66,13 @@ struct MenuBarLabel: View {
                 text: viewModel.formattedDuration,
                 recordingDuration: viewModel.recordingDuration
             ))
+        } else if let closure = viewModel.backgroundTaskIndicator.shutterClosure {
+            Image(nsImage: MenuBarProgressImage.shutter(closure: closure))
+        } else if let activity = viewModel.backgroundTaskIndicator.activity {
+            // Converting or compressing: the circle becomes a progress ring
+            Image(nsImage: MenuBarProgressImage.make(fraction: activity.fraction))
+        } else if let time = viewModel.backgroundTaskIndicator.completionTime {
+            Image(nsImage: MenuBarProgressImage.completion(at: time))
         } else {
             Image(systemName: "record.circle")
         }

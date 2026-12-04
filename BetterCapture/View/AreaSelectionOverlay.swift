@@ -14,6 +14,26 @@ struct AreaSelectionResult: Sendable {
     let screenRect: CGRect
     /// The NSScreen on which the selection was made
     let screen: NSScreen
+    /// What the user chose to do with the area
+    var choice: AreaSelectionChoice = .confirm
+}
+
+/// How the area selection is finished
+enum AreaSelectionStyle {
+    /// Confirm and cancel buttons, so the area can be adjusted first
+    case confirm
+    /// The area is taken as soon as the mouse is released
+    case instant
+    /// A screenshot by default, with a button (or R) to record a video of the area instead
+    case screenshotOrVideo
+}
+
+/// What the user chose to do with a selected area
+enum AreaSelectionChoice: Sendable {
+    /// Confirm, or take the screenshot
+    case confirm
+    /// Record a video of the area instead
+    case recordVideo
 }
 
 // MARK: - AreaSelectionPanel
@@ -63,8 +83,9 @@ final class AreaSelectionOverlay {
     // MARK: - Public Methods
 
     /// Presents the area selection overlay on all connected displays
+    /// - Parameter style: How the selection is finished, see ``AreaSelectionStyle``.
     /// - Returns: The selected area result, or nil if cancelled
-    func present() async -> AreaSelectionResult? {
+    func present(style: AreaSelectionStyle = .confirm) async -> AreaSelectionResult? {
         let screens = NSScreen.screens
         guard !screens.isEmpty else {
             logger.error("No screens available")
@@ -81,7 +102,8 @@ final class AreaSelectionOverlay {
 
                 let overlayView = AreaSelectionView(
                     frame: NSRect(origin: .zero, size: screen.frame.size),
-                    screen: screen
+                    screen: screen,
+                    style: style
                 )
                 overlayView.delegate = self
 
@@ -121,10 +143,15 @@ final class AreaSelectionOverlay {
 
 extension AreaSelectionOverlay: AreaSelectionViewDelegate {
 
-    func areaSelectionView(_ view: AreaSelectionView, didConfirmSelection rect: CGRect, on screen: NSScreen) {
+    func areaSelectionView(
+        _ view: AreaSelectionView,
+        didConfirmSelection rect: CGRect,
+        on screen: NSScreen,
+        choice: AreaSelectionChoice
+    ) {
         logger.info("Area selected: \(rect.origin.x),\(rect.origin.y) \(rect.width)x\(rect.height)")
 
-        let result = AreaSelectionResult(screenRect: rect, screen: screen)
+        let result = AreaSelectionResult(screenRect: rect, screen: screen, choice: choice)
         dismiss()
         continuation?.resume(returning: result)
         continuation = nil
@@ -146,7 +173,12 @@ extension AreaSelectionOverlay: AreaSelectionViewDelegate {
 
 @MainActor
 protocol AreaSelectionViewDelegate: AnyObject {
-    func areaSelectionView(_ view: AreaSelectionView, didConfirmSelection rect: CGRect, on screen: NSScreen)
+    func areaSelectionView(
+        _ view: AreaSelectionView,
+        didConfirmSelection rect: CGRect,
+        on screen: NSScreen,
+        choice: AreaSelectionChoice
+    )
     func areaSelectionViewDidCancel(_ view: AreaSelectionView)
     func areaSelectionViewDidBeginDrawing(_ view: AreaSelectionView)
 }
@@ -178,6 +210,7 @@ final class AreaSelectionView: NSView {
     weak var delegate: AreaSelectionViewDelegate?
 
     private let screen: NSScreen
+    private let style: AreaSelectionStyle
     private var selectionRect: CGRect = .zero
     private var interactionState: InteractionState = .idle
     private var trackingArea: NSTrackingArea?
@@ -208,8 +241,9 @@ final class AreaSelectionView: NSView {
 
     // MARK: - Initialization
 
-    init(frame: NSRect, screen: NSScreen) {
+    init(frame: NSRect, screen: NSScreen, style: AreaSelectionStyle = .confirm) {
         self.screen = screen
+        self.style = style
         super.init(frame: frame)
         setupTrackingArea()
     }
@@ -263,6 +297,12 @@ final class AreaSelectionView: NSView {
             delegate?.areaSelectionViewDidCancel(self)
         case 36, 76: // Enter / Return
             confirmSelectionIfValid()
+        case 15: // R records a video of the area instead of taking a screenshot
+            guard style == .screenshotOrVideo, case .adjusting = interactionState else {
+                super.keyDown(with: event)
+                return
+            }
+            confirmSelectionIfValid(choice: .recordVideo)
         default:
             super.keyDown(with: event)
         }
@@ -346,6 +386,10 @@ final class AreaSelectionView: NSView {
         switch interactionState {
         case .drawing:
             if selectionRect.width >= minimumSize && selectionRect.height >= minimumSize {
+                if style == .instant {
+                    confirmSelectionIfValid()
+                    return
+                }
                 interactionState = .adjusting
                 showActionButtons()
             } else {
@@ -487,24 +531,41 @@ final class AreaSelectionView: NSView {
 
         let container = NSView()
 
-        let confirm = makeActionButton(
-            title: "Confirm",
-            textColor: .systemGreen,
-            action: #selector(confirmButtonClicked)
-        )
-
         let cancel = makeActionButton(
-            title: "Cancel",
-            textColor: .systemRed,
+            systemImage: "xmark",
+            tint: .secondaryLabelColor,
+            toolTip: "Cancel (Esc)",
             action: #selector(cancelButtonClicked)
         )
 
-        container.addSubview(confirm)
-        container.addSubview(cancel)
-        addSubview(container)
+        let confirm = style == .screenshotOrVideo
+            ? makeActionButton(
+                systemImage: "camera.fill",
+                tint: .systemGreen,
+                toolTip: "Take Screenshot (Return)",
+                action: #selector(confirmButtonClicked))
+            : makeActionButton(
+                systemImage: "checkmark",
+                tint: .systemGreen,
+                toolTip: "Confirm (Return)",
+                action: #selector(confirmButtonClicked))
 
-        confirm.translatesAutoresizingMaskIntoConstraints = false
-        cancel.translatesAutoresizingMaskIntoConstraints = false
+        // Side by side, cancel first and the default action last, as in macOS dialogs
+        var buttons = [cancel]
+        if style == .screenshotOrVideo {
+            buttons.append(makeActionButton(
+                systemImage: "video.fill",
+                tint: .systemRed,
+                toolTip: "Record Video (R)",
+                action: #selector(recordVideoButtonClicked)))
+        }
+        buttons.append(confirm)
+
+        for button in buttons {
+            button.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(button)
+        }
+        addSubview(container)
         container.translatesAutoresizingMaskIntoConstraints = false
 
         // The container is centred on the selection through constraints rather than by
@@ -516,17 +577,16 @@ final class AreaSelectionView: NSView {
         let centerX = container.centerXAnchor.constraint(equalTo: leftAnchor)
         let centerY = container.centerYAnchor.constraint(equalTo: bottomAnchor)
 
-        NSLayoutConstraint.activate([
-            confirm.topAnchor.constraint(equalTo: container.topAnchor),
-            confirm.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            confirm.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            cancel.topAnchor.constraint(equalTo: confirm.bottomAnchor, constant: 8),
-            cancel.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            cancel.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            cancel.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            centerX,
-            centerY
-        ])
+        var constraints = [centerX, centerY]
+        for (index, button) in buttons.enumerated() {
+            constraints.append(button.topAnchor.constraint(equalTo: container.topAnchor))
+            constraints.append(button.bottomAnchor.constraint(equalTo: container.bottomAnchor))
+            constraints.append(index == 0
+                ? button.leftAnchor.constraint(equalTo: container.leftAnchor)
+                : button.leftAnchor.constraint(equalTo: buttons[index - 1].rightAnchor, constant: 14))
+        }
+        constraints.append(confirm.rightAnchor.constraint(equalTo: container.rightAnchor))
+        NSLayoutConstraint.activate(constraints)
 
         self.confirmButton = confirm
         self.cancelButton = cancel
@@ -553,21 +613,38 @@ final class AreaSelectionView: NSView {
         buttonContainerCenterY?.constant = -selectionRect.midY
     }
 
-    private func makeActionButton(title: String, textColor: NSColor, action: Selector) -> NSButton {
-        let button = NSButton(title: title, target: self, action: action)
+    /// A round icon button, like the controls macOS shows over a screenshot selection
+    private func makeActionButton(systemImage: String, tint: NSColor, toolTip: String, action: Selector) -> NSButton {
+        let diameter: CGFloat = 44
+        let symbol = NSImage(systemSymbolName: systemImage, accessibilityDescription: toolTip)?
+            .withSymbolConfiguration(.init(pointSize: 17, weight: .semibold))
+        let button = NSButton(image: symbol ?? NSImage(), target: self, action: action)
         button.isBordered = false
+        button.toolTip = toolTip
+        button.contentTintColor = tint
         button.wantsLayer = true
-        button.layer?.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.8).cgColor
-        button.layer?.cornerRadius = 6
-        button.contentTintColor = textColor
-        button.font = .systemFont(ofSize: 14, weight: .regular)
-        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
-        button.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        button.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.92).cgColor
+        button.layer?.cornerRadius = diameter / 2
+        button.layer?.borderWidth = 0.5
+        button.layer?.borderColor = NSColor.separatorColor.cgColor
+        button.shadow = {
+            let shadow = NSShadow()
+            shadow.shadowBlurRadius = 6
+            shadow.shadowOffset = NSSize(width: 0, height: -1)
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
+            return shadow
+        }()
+        button.widthAnchor.constraint(equalToConstant: diameter).isActive = true
+        button.heightAnchor.constraint(equalToConstant: diameter).isActive = true
         return button
     }
 
     @objc private func confirmButtonClicked() {
         confirmSelectionIfValid()
+    }
+
+    @objc private func recordVideoButtonClicked() {
+        confirmSelectionIfValid(choice: .recordVideo)
     }
 
     @objc private func cancelButtonClicked() {
@@ -757,7 +834,7 @@ final class AreaSelectionView: NSView {
         }
     }
 
-    private func confirmSelectionIfValid() {
+    private func confirmSelectionIfValid(choice: AreaSelectionChoice = .confirm) {
         guard selectionRect.width >= minimumSize && selectionRect.height >= minimumSize else { return }
 
         // Convert from view coordinates to screen coordinates
@@ -770,6 +847,6 @@ final class AreaSelectionView: NSView {
             height: selectionRect.height
         )
 
-        delegate?.areaSelectionView(self, didConfirmSelection: screenRect, on: screen)
+        delegate?.areaSelectionView(self, didConfirmSelection: screenRect, on: screen, choice: choice)
     }
 }

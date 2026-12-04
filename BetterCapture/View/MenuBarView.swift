@@ -16,6 +16,8 @@ struct MenuBarView: View {
     @State private var currentPreview: NSImage?
 
     private var isRecording: Bool { viewModel.isRecording }
+    private var isAudioOnly: Bool { viewModel.settings.isAudioOnly }
+    private var recentPreview: CapturePreview? { viewModel.backgroundTaskIndicator.recentPreview }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,14 +25,34 @@ struct MenuBarView: View {
             if !isRecording,
                viewModel.permissionService.screenRecordingState != .granted ||
                 (viewModel.settings.captureMicrophone && viewModel.permissionService.microphoneState != .granted) ||
-                (viewModel.settings.presenterOverlayEnabled && viewModel.permissionService.cameraState != .granted) {
+                (!isAudioOnly && viewModel.settings.presenterOverlayEnabled && viewModel.permissionService.cameraState != .granted) {
                 PermissionStatusBanner(
                     permissionService: viewModel.permissionService,
                     showMicrophonePermission: viewModel.settings.captureMicrophone,
-                    showCameraPermission: viewModel.settings.presenterOverlayEnabled
+                    showCameraPermission: !isAudioOnly && viewModel.settings.presenterOverlayEnabled
                 )
                 MenuBarDivider()
             }
+
+            // Right after something was saved, offer to show it before anything else
+            if let recentFile = viewModel.backgroundTaskIndicator.recentlySavedFile {
+                RecentFileButton(fileURL: recentFile) {
+                    NSWorkspace.shared.activateFileViewerSelecting([recentFile])
+                    dismiss()
+                }
+            }
+
+            // Recording mode: screen + audio, or audio only
+            Picker("Recording Mode", selection: Bindable(viewModel.settings).recordingMode) {
+                ForEach(RecordingMode.allCases) { mode in
+                    Text(mode.label).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
+            .disabled(isRecording)
 
             // Recording button (stop + timer) or Start button
             if isRecording {
@@ -47,8 +69,8 @@ struct MenuBarView: View {
                 .padding(.top, 8)
             } else {
                 MenuBarActionButton(
-                    title: "Start Recording",
-                    systemImage: "record.circle",
+                    title: isAudioOnly ? "Start Audio Recording" : "Start Recording",
+                    systemImage: isAudioOnly ? "waveform.circle" : "record.circle",
                     accentColor: .green,
                     isDisabled: !viewModel.canStartRecording
                 ) {
@@ -58,65 +80,110 @@ struct MenuBarView: View {
                     }
                 }
                 .padding(.top, 8)
-            }
 
-            MenuBarDivider()
-
-            // Content Selection
-            ContentSelectionButton(viewModel: viewModel) { dismiss() }
-                .disabled(isRecording)
-
-            // Preview thumbnail
-            if viewModel.hasContentSelected {
-                PreviewThumbnailView(
-                    previewImage: currentPreview,
-                    isLivePreviewActive: viewModel.previewService.isCapturing,
-                    onStartLivePreview: {
+                if !isAudioOnly {
+                    MenuBarActionButton(title: "Take Screenshot", systemImage: "camera") {
+                        dismiss()
                         Task {
-                            await viewModel.startPreview()
-                        }
-                    },
-                    onStopLivePreview: {
-                        Task {
-                            await viewModel.stopPreview()
+                            // Let the menu close before capturing, so it is not in the image
+                            try? await Task.sleep(for: .milliseconds(250))
+                            await viewModel.takeScreenshot()
                         }
                     }
+
+                    MenuBarActionButton(title: "Copy Text from Area", systemImage: "text.viewfinder") {
+                        dismiss()
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(250))
+                            await viewModel.recognizeTextInArea()
+                        }
+                    }
+                }
+            }
+
+            if let activity = viewModel.backgroundTaskIndicator.activity {
+                BackgroundTaskRow(
+                    title: activity.title,
+                    fraction: activity.fraction,
+                    detail: viewModel.backgroundTaskIndicator.progressText
                 )
-                .onChange(of: viewModel.previewService.previewImage) { _, newImage in
-                    currentPreview = newImage
-                }
-                .onAppear {
-                    currentPreview = viewModel.previewService.previewImage
-                }
-
-                Button {
-                    Task {
-                        await viewModel.resetSelection()
-                    }
-                } label: {
-                    Text("Reset Selection")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.red)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .background(.gray.opacity(0.15), in: .rect(cornerRadius: 6))
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 12)
-                .disabled(isRecording)
             }
 
             MenuBarDivider()
+
+            // Audio Only has no preview field, so the latest recording gets its own
+            if isAudioOnly, let recentPreview, let recentFile = viewModel.backgroundTaskIndicator.recentlySavedFile {
+                RecentCapturePreviewView(preview: recentPreview) {
+                    NSWorkspace.shared.open(recentFile)
+                    dismiss()
+                }
+                MenuBarDivider()
+            }
+
+            if !isAudioOnly {
+                // Content Selection
+                ContentSelectionButton(viewModel: viewModel) { dismiss() }
+                    .disabled(isRecording)
+
+                // Preview: what was just captured, else the selected content
+                if let recentPreview, let recentFile = viewModel.backgroundTaskIndicator.recentlySavedFile {
+                    RecentCapturePreviewView(preview: recentPreview) {
+                        NSWorkspace.shared.open(recentFile)
+                        dismiss()
+                    }
+                } else if viewModel.hasContentSelected {
+                    PreviewThumbnailView(
+                        previewImage: currentPreview,
+                        isLivePreviewActive: viewModel.previewService.isCapturing,
+                        onStartLivePreview: {
+                            Task {
+                                await viewModel.startPreview()
+                            }
+                        },
+                        onStopLivePreview: {
+                            Task {
+                                await viewModel.stopPreview()
+                            }
+                        }
+                    )
+                    .onChange(of: viewModel.previewService.previewImage) { _, newImage in
+                        currentPreview = newImage
+                    }
+                    .onAppear {
+                        currentPreview = viewModel.previewService.previewImage
+                    }
+
+                    Button {
+                        Task {
+                            await viewModel.resetSelection()
+                        }
+                    } label: {
+                        Text("Reset Selection")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(.gray.opacity(0.15), in: .rect(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 12)
+                    .disabled(isRecording)
+                }
+
+                MenuBarDivider()
+            }
 
             // Settings Sections
             Group {
-                VideoSettingsSection(settings: viewModel.settings)
+                if !isAudioOnly {
+                    VideoSettingsSection(settings: viewModel.settings)
 
-                PresenterOverlaySettingsSection(
-                    settings: viewModel.settings,
-                    cameraDeviceService: viewModel.cameraDeviceService,
-                    permissionService: viewModel.permissionService
-                )
+                    PresenterOverlaySettingsSection(
+                        settings: viewModel.settings,
+                        cameraDeviceService: viewModel.cameraDeviceService,
+                        permissionService: viewModel.permissionService
+                    )
+                }
 
                 AudioSettingsSection(
                     settings: viewModel.settings,
@@ -151,6 +218,12 @@ struct MenuBarView: View {
         }
         .frame(width: 320)
         .background(.ultraThinMaterial)
+        .onAppear {
+            // Right after saving, a click on the icon shows the file instead of the menu
+            if viewModel.backgroundTaskIndicator.revealRecentFile() {
+                dismiss()
+            }
+        }
     }
 }
 

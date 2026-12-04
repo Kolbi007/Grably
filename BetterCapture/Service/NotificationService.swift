@@ -108,6 +108,27 @@ final class NotificationService: NSObject {
         )
     }
 
+    /// Sends a notification for a saved screenshot
+    /// - Parameter fileURL: The URL of the saved screenshot
+    func sendScreenshotSavedNotification(fileURL: URL) {
+        send(
+            title: "Screenshot Saved",
+            body: "Saved to \(fileURL.lastPathComponent)",
+            category: NotificationIdentifier.categoryRecordingSaved,
+            folderURL: fileURL.deletingLastPathComponent()
+        )
+    }
+
+    /// Sends a notification for a screenshot that could not be taken
+    /// - Parameter error: The error that prevented the screenshot
+    func sendScreenshotFailedNotification(error: Error) {
+        send(
+            title: "Screenshot Failed",
+            body: error.localizedDescription,
+            category: NotificationIdentifier.categoryRecordingFailed
+        )
+    }
+
     /// Sends a notification for a recording that was saved without any video frames
     /// - Parameter fileURL: The URL of the saved recording file
     func sendRecordingMissingVideoNotification(fileURL: URL) {

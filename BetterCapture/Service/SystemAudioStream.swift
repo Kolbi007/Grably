@@ -146,7 +146,7 @@ final class SystemAudioStream {
 /// `stream output NOT found. Dropping frame` for every frame when no `.screen` output is
 /// registered. The frames are 2x2 and arrive once per second, so consuming and discarding
 /// them costs nothing.
-private final class DiscardedVideoOutput: NSObject, SCStreamOutput {
+final class DiscardedVideoOutput: NSObject, SCStreamOutput {
 
     nonisolated func stream(
         _ stream: SCStream,
