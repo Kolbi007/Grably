@@ -159,7 +159,7 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
         } else if let completionTime {
             button.image = MenuBarProgressImage.completion(at: completionTime)
         } else {
-            button.image = NSImage(systemSymbolName: "record.circle", accessibilityDescription: "Grably")
+            button.image = MenuBarProgressImage.idle()
         }
     }
 

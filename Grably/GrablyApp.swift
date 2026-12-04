@@ -74,7 +74,7 @@ struct MenuBarLabel: View {
         } else if let time = viewModel.backgroundTaskIndicator.completionTime {
             Image(nsImage: MenuBarProgressImage.completion(at: time))
         } else {
-            Image(systemName: "record.circle")
+            Image(nsImage: MenuBarProgressImage.idle())
         }
     }
 }

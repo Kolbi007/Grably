@@ -7,30 +7,98 @@
 
 import AppKit
 
-/// The menu bar icon while a recording is being converted or compressed: the record icon's
-/// dot, with its circle turned into a progress ring. Once the recording is saved, the dot
-/// briefly turns into a green checkmark.
+/// The menu bar icon, drawn like the app icon: viewfinder corners around a dot. While a
+/// recording is converted or compressed, the gaps between the corners fill in as progress,
+/// and once it is saved the dot briefly turns into a green checkmark.
 enum MenuBarProgressImage {
 
+    private static let size = NSSize(width: 18, height: 18)
+    private static let lineWidth = 1.8
+    private static let cornerRadius = 3.5
+    /// How far each corner reaches along its sides, measured from the frame's edge
+    private static let armLength = 5.5
+
+    /// The frame the corners sit on
+    private static func frameRect(in rect: NSRect) -> NSRect {
+        rect.insetBy(dx: 1.5, dy: 1.5)
+    }
+
+    private static func dotRadius(in frame: NSRect) -> Double {
+        frame.width * 0.2
+    }
+
+    /// The four viewfinder corners
+    private static func corners(in frame: NSRect) -> NSBezierPath {
+        let path = NSBezierPath()
+        let r = cornerRadius, arm = armLength
+        // Each corner: arm end on one side, around the rounded corner, arm end on the other
+        path.move(to: NSPoint(x: frame.minX, y: frame.maxY - arm))
+        path.appendArc(from: NSPoint(x: frame.minX, y: frame.maxY), to: NSPoint(x: frame.minX + arm, y: frame.maxY), radius: r)
+        path.line(to: NSPoint(x: frame.minX + arm, y: frame.maxY))
+
+        path.move(to: NSPoint(x: frame.maxX - arm, y: frame.maxY))
+        path.appendArc(from: NSPoint(x: frame.maxX, y: frame.maxY), to: NSPoint(x: frame.maxX, y: frame.maxY - arm), radius: r)
+        path.line(to: NSPoint(x: frame.maxX, y: frame.maxY - arm))
+
+        path.move(to: NSPoint(x: frame.maxX, y: frame.minY + arm))
+        path.appendArc(from: NSPoint(x: frame.maxX, y: frame.minY), to: NSPoint(x: frame.maxX - arm, y: frame.minY), radius: r)
+        path.line(to: NSPoint(x: frame.maxX - arm, y: frame.minY))
+
+        path.move(to: NSPoint(x: frame.minX + arm, y: frame.minY))
+        path.appendArc(from: NSPoint(x: frame.minX, y: frame.minY), to: NSPoint(x: frame.minX, y: frame.minY + arm), radius: r)
+        path.line(to: NSPoint(x: frame.minX, y: frame.minY + arm))
+
+        path.lineWidth = lineWidth
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        return path
+    }
+
+    /// The whole frame as one rounded rectangle, starting at the top middle and running
+    /// clockwise, so a dash of the right length draws the first part of it.
+    private static func perimeter(in frame: NSRect) -> (path: NSBezierPath, length: Double) {
+        let r = cornerRadius
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: frame.midX, y: frame.maxY))
+        path.appendArc(from: NSPoint(x: frame.maxX, y: frame.maxY), to: NSPoint(x: frame.maxX, y: frame.midY), radius: r)
+        path.appendArc(from: NSPoint(x: frame.maxX, y: frame.minY), to: NSPoint(x: frame.midX, y: frame.minY), radius: r)
+        path.appendArc(from: NSPoint(x: frame.minX, y: frame.minY), to: NSPoint(x: frame.minX, y: frame.midY), radius: r)
+        path.appendArc(from: NSPoint(x: frame.minX, y: frame.maxY), to: NSPoint(x: frame.midX, y: frame.maxY), radius: r)
+        path.line(to: NSPoint(x: frame.midX, y: frame.maxY))
+        let length = 2 * (frame.width + frame.height) - 8 * r + 2 * .pi * r
+        return (path, length)
+    }
+
+    private static func fillDot(in frame: NSRect, radius: Double) {
+        NSBezierPath(ovalIn: NSRect(
+            x: frame.midX - radius, y: frame.midY - radius, width: radius * 2, height: radius * 2)).fill()
+    }
+
+    /// The icon when nothing is going on
+    static func idle() -> NSImage {
+        let image = NSImage(size: size, flipped: false) { rect in
+            let frame = frameRect(in: rect)
+            NSColor.black.set()
+            corners(in: frame).stroke()
+            fillDot(in: frame, radius: dotRadius(in: frame))
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Grably"
+        return image
+    }
+
     /// A frame of the shutter animation shown when a screenshot is taken: the dot grows until
-    /// it fills the ring, like a shutter closing, and shrinks back.
+    /// it fills the frame, like a shutter closing, and shrinks back.
     /// - Parameter closure: 0 is the normal dot, 1 is fully closed.
     static func shutter(closure: Double) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-            let ringRect = rect.insetBy(dx: 1.5, dy: 1.5)
-            let center = NSPoint(x: ringRect.midX, y: ringRect.midY)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let frame = frameRect(in: rect)
+            NSColor.black.set()
+            corners(in: frame).stroke()
 
-            let ring = NSBezierPath(ovalIn: ringRect)
-            ring.lineWidth = 1.8
-            NSColor.black.setStroke()
-            ring.stroke()
-
-            let openRadius = ringRect.width * 0.27
-            let closedRadius = ringRect.width / 2
-            let radius = openRadius + (closedRadius - openRadius) * min(max(closure, 0), 1)
-            NSColor.black.setFill()
-            NSBezierPath(ovalIn: NSRect(
-                x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)).fill()
+            let open = dotRadius(in: frame), closed = frame.width / 2 - 1.5
+            fillDot(in: frame, radius: open + (closed - open) * min(max(closure, 0), 1))
             return true
         }
         image.isTemplate = true
@@ -38,35 +106,26 @@ enum MenuBarProgressImage {
         return image
     }
 
-    /// The progress ring: a faint full circle as the track, the done part drawn over it, and
-    /// the record dot in the middle.
+    /// Progress: the corners stay faint as the track, and the frame is drawn over them
+    /// clockwise from the top as the work gets done, closing into a full frame at 100%.
     static func make(fraction: Double) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-            let lineWidth = 1.8
-            let ringRect = rect.insetBy(dx: 1.5, dy: 1.5)
-            let center = NSPoint(x: ringRect.midX, y: ringRect.midY)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let frame = frameRect(in: rect)
 
-            // Faint full circle as the track, so the icon keeps its shape at 0%
-            let track = NSBezierPath(ovalIn: ringRect)
-            track.lineWidth = lineWidth
-            NSColor.black.withAlphaComponent(0.25).setStroke()
-            track.stroke()
+            // Faint corners as the track, so the icon keeps its shape at 0%
+            NSColor.black.withAlphaComponent(0.3).setStroke()
+            corners(in: frame).stroke()
 
-            let arc = NSBezierPath()
-            arc.appendArc(
-                withCenter: center, radius: ringRect.width / 2,
-                startAngle: 90, endAngle: 90 - 360 * min(max(fraction, 0.02), 1), clockwise: true)
-            arc.lineWidth = lineWidth
-            arc.lineCapStyle = .round
+            let (path, length) = perimeter(in: frame)
+            let done = length * min(max(fraction, 0.02), 1)
+            path.setLineDash([done, length], count: 2, phase: 0)
+            path.lineWidth = lineWidth
+            path.lineCapStyle = .round
             NSColor.black.setStroke()
-            arc.stroke()
+            path.stroke()
 
-            // The record dot
-            let dotRadius = ringRect.width * 0.27
             NSColor.black.setFill()
-            NSBezierPath(ovalIn: NSRect(
-                x: center.x - dotRadius, y: center.y - dotRadius,
-                width: dotRadius * 2, height: dotRadius * 2)).fill()
+            fillDot(in: frame, radius: dotRadius(in: frame))
             return true
         }
         image.isTemplate = true
@@ -83,11 +142,11 @@ enum MenuBarProgressImage {
     /// A frame of the completion animation, at `time` seconds into it.
     ///
     /// 1. In: the dot shrinks away while the green checkmark draws itself in.
-    /// 2. Highlight: the ring glows green and a soft green fill fades out behind the check.
-    /// 3. Hold: the green checkmark rests in the ring.
+    /// 2. Highlight: the corners glow green and a soft green fill fades out behind the check.
+    /// 3. Hold: the green checkmark rests in the frame.
     /// 4. Out: the check fades and shrinks while the dot grows back.
     ///
-    /// Not a template image, since the checkmark is green. The ring uses `labelColor`, which
+    /// Not a template image, since the checkmark is green. The corners use `labelColor`, which
     /// resolves when the menu bar draws the image, so it still follows light and dark menu bars.
     static func completion(at time: TimeInterval) -> NSImage {
         let inEnd = 0.35, highlightEnd = 0.9, holdEnd = 2.5
@@ -98,28 +157,26 @@ enum MenuBarProgressImage {
         let out = ease((time - holdEnd) / (completionDuration - holdEnd))
 
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-            let ringRect = rect.insetBy(dx: 1.5, dy: 1.5)
+            let ringRect = frameRect(in: rect)
             let center = NSPoint(x: ringRect.midX, y: ringRect.midY)
 
             // Soft green fill behind the check, only during the highlight
             if highlight > 0 {
                 NSColor.systemGreen.withAlphaComponent(0.28 * highlight).setFill()
-                NSBezierPath(ovalIn: ringRect).fill()
+                NSBezierPath(roundedRect: ringRect, xRadius: cornerRadius, yRadius: cornerRadius).fill()
             }
 
-            // The ring, blending to green at the peak of the highlight
-            let ring = NSBezierPath(ovalIn: ringRect)
-            ring.lineWidth = 1.8 + 0.6 * highlight
+            // The corners, blending to green at the peak of the highlight
+            let frameCorners = corners(in: ringRect)
+            frameCorners.lineWidth = lineWidth + 0.6 * highlight
             (NSColor.labelColor.blended(withFraction: highlight, of: .systemGreen) ?? .labelColor).setStroke()
-            ring.stroke()
+            frameCorners.stroke()
 
             // The dot: shrinks away on the way in, grows back on the way out
             let dotScale = time < holdEnd ? 1 - drawIn : out
             if dotScale > 0 {
-                let radius = ringRect.width * 0.27 * dotScale
                 NSColor.labelColor.setFill()
-                NSBezierPath(ovalIn: NSRect(
-                    x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)).fill()
+                fillDot(in: ringRect, radius: dotRadius(in: ringRect) * dotScale)
             }
 
             // The checkmark: drawn in stroke by stroke, then faded and shrunk on the way out
