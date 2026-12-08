@@ -24,7 +24,7 @@ enum AreaSelectionStyle {
     case confirm
     /// The area is taken as soon as the mouse is released
     case instant
-    /// A screenshot by default, with a button (or R) to record a video of the area instead
+    /// A screenshot by default, with buttons to make a video or GIF of the area instead
     case screenshotOrVideo
 }
 
@@ -32,8 +32,8 @@ enum AreaSelectionStyle {
 enum AreaSelectionChoice: Sendable {
     /// Confirm, or take the screenshot
     case confirm
-    /// Record a video of the area instead
-    case recordVideo
+    /// Make something else of the area, such as a video or a GIF
+    case capture(QuickCapture)
 }
 
 // MARK: - AreaSelectionPanel
@@ -297,12 +297,17 @@ final class AreaSelectionView: NSView {
             delegate?.areaSelectionViewDidCancel(self)
         case 36, 76: // Enter / Return
             confirmSelectionIfValid()
-        case 15: // R records a video of the area instead of taking a screenshot
+        case 15, 0, 5: // R, A and G: video, video with audio and GIF instead of a screenshot
             guard style == .screenshotOrVideo, case .adjusting = interactionState else {
                 super.keyDown(with: event)
                 return
             }
-            confirmSelectionIfValid(choice: .recordVideo)
+            let kind: QuickCapture = switch event.keyCode {
+            case 0: .videoWithAudio
+            case 5: .gif
+            default: .video
+            }
+            confirmSelectionIfValid(choice: .capture(kind))
         default:
             super.keyDown(with: event)
         }
@@ -554,10 +559,20 @@ final class AreaSelectionView: NSView {
         var buttons = [cancel]
         if style == .screenshotOrVideo {
             buttons.append(makeActionButton(
+                title: "GIF",
+                tint: .systemPurple,
+                toolTip: "GIF (G)",
+                action: #selector(gifButtonClicked)))
+            buttons.append(makeActionButton(
                 systemImage: "video.fill",
                 tint: .systemRed,
-                toolTip: "Record Video (R)",
-                action: #selector(recordVideoButtonClicked)))
+                toolTip: "Video (R)",
+                action: #selector(videoButtonClicked)))
+            buttons.append(makeActionButton(
+                systemImage: "video.badge.waveform.fill",
+                tint: .systemRed,
+                toolTip: "Video + Audio (A)",
+                action: #selector(videoWithAudioButtonClicked)))
         }
         buttons.append(confirm)
 
@@ -607,18 +622,46 @@ final class AreaSelectionView: NSView {
     }
 
     private func updateButtonPositions() {
+        // Just outside the selection, below it, or above it when there is no room below.
+        // Inside its bottom edge when it fills the screen.
+        let size = buttonContainer?.fittingSize ?? .zero
+        let gap: CGFloat = 12
+        let half = size.height / 2
+        let centerY: CGFloat = if selectionRect.minY - gap - size.height >= 0 {
+            selectionRect.minY - gap - half
+        } else if selectionRect.maxY + gap + size.height <= bounds.height {
+            selectionRect.maxY + gap + half
+        } else {
+            selectionRect.minY + gap + half
+        }
+        let margin = size.width / 2 + gap
+        let centerX = min(max(selectionRect.midX, margin), bounds.width - margin)
+
         // The view is unflipped, so selectionRect is measured from the bottom-left corner.
         // Auto layout constants on vertical anchors grow downward, so the Y offset is negated.
-        buttonContainerCenterX?.constant = selectionRect.midX
-        buttonContainerCenterY?.constant = -selectionRect.midY
+        buttonContainerCenterX?.constant = centerX
+        buttonContainerCenterY?.constant = -centerY
     }
 
     /// A round icon button, like the controls macOS shows over a screenshot selection
     private func makeActionButton(systemImage: String, tint: NSColor, toolTip: String, action: Selector) -> NSButton {
-        let diameter: CGFloat = 44
         let symbol = NSImage(systemSymbolName: systemImage, accessibilityDescription: toolTip)?
             .withSymbolConfiguration(.init(pointSize: 17, weight: .semibold))
-        let button = NSButton(image: symbol ?? NSImage(), target: self, action: action)
+        return styleActionButton(NSButton(image: symbol ?? NSImage(), target: self, action: action), tint: tint, toolTip: toolTip)
+    }
+
+    /// A round button with a short word in place of an icon
+    private func makeActionButton(title: String, tint: NSColor, toolTip: String, action: Selector) -> NSButton {
+        let button = NSButton(title: "", target: self, action: action)
+        button.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: 13, weight: .heavy),
+            .foregroundColor: tint
+        ])
+        return styleActionButton(button, tint: tint, toolTip: toolTip)
+    }
+
+    private func styleActionButton(_ button: NSButton, tint: NSColor, toolTip: String) -> NSButton {
+        let diameter: CGFloat = 44
         button.isBordered = false
         button.toolTip = toolTip
         button.contentTintColor = tint
@@ -643,8 +686,16 @@ final class AreaSelectionView: NSView {
         confirmSelectionIfValid()
     }
 
-    @objc private func recordVideoButtonClicked() {
-        confirmSelectionIfValid(choice: .recordVideo)
+    @objc private func gifButtonClicked() {
+        confirmSelectionIfValid(choice: .capture(.gif))
+    }
+
+    @objc private func videoButtonClicked() {
+        confirmSelectionIfValid(choice: .capture(.video))
+    }
+
+    @objc private func videoWithAudioButtonClicked() {
+        confirmSelectionIfValid(choice: .capture(.videoWithAudio))
     }
 
     @objc private func cancelButtonClicked() {

@@ -104,6 +104,12 @@ final class CaptureEngine: NSObject {
         picker.present()
     }
 
+    /// Presents the content sharing picker for one kind of content, such as a window
+    func presentPicker(using style: SCShareableContentStyle) {
+        picker.isActive = true
+        picker.present(using: style)
+    }
+
     // MARK: - Stream Management
 
     /// Starts capturing with the current content filter
