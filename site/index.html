@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grably for Mac</title>
+<meta name="claude:search" content="Landing page for Grably, a free macOS menu bar app for screenshots, screen recordings, GIFs and audio recordings. A deep green hero shows a drawn Mac screen with an area selected and round buttons for screenshot, video and GIF beside it, followed by how it works, features, keyboard shortcuts and install steps.">
+<meta name="description" content="Grably: screenshots, screen recordings, GIFs and audio from the Mac menu bar, sized to share. Free, private, open source.">
+<link rel="icon" href="grably-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a product landing page, confident and calm
+   IDEA the app's own viewfinder: corner brackets, a dimmed screen, one bright selection
+   PICTURE a drawn Mac screen with an area selected and Grably's capture buttons beside it
+   COLOUR deep icon green ground, mint accent, white; light sections in pale mint paper
+   TYPE Schibsted Grotesk 800 for display, Schibsted Grotesk for text
+   LAYOUT laptop: title and download across the top, the screen full width beneath; phone: stacked, screen inside first view */
+:root{color-scheme:light dark;--green:#0b3d32;--deep:#072a22;--mint:#2ee6a0;--paper:light-dark(#f2f7f4,#0c1714);--ink:light-dark(#0b1f1a,#e6f1ec);--soft:light-dark(#4b5f58,#9db3aa);--card:light-dark(#ffffff,#13231e);--line:light-dark(#d5e3dc,#22362f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Schibsted Grotesk",system-ui,-apple-system,sans-serif;overflow-x:clip}
+img{max-width:100%}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(40px,6vw,96px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(40px,6.4vw,80px)}
+h2{font-size:clamp(30px,4vw,48px);margin-bottom:.5em}
+h3{font-size:20px;letter-spacing:-.01em;margin-bottom:.35em}
+p{margin:0 0 1em}
+.hero{background:radial-gradient(120% 90% at 50% 0%,#11574a 0%,var(--green) 45%,var(--deep) 100%);color:#fff;padding-top:20px}
+nav{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+nav .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;text-decoration:none;margin-right:auto}
+nav .brand img{width:34px;height:34px}
+nav a.link{text-decoration:none;opacity:.85;font-weight:500}
+nav a.link:hover{opacity:1}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:end;margin:clamp(40px,7vw,96px) 0 clamp(32px,4vw,56px)}
+.lede{font-size:clamp(18px,1.6vw,21px);color:#cfe9df;max-width:34em;margin:0}
+.cta{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.btn{display:inline-flex;align-items:center;gap:10px;background:var(--mint);color:#04241b;font-weight:700;font-size:18px;padding:14px 22px;border-radius:12px;text-decoration:none;transition:transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+.btn.ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.35)}
+.meta{font-size:14px;color:#a9cfc1}
+.screen{position:relative;aspect-ratio:16/9;border-radius:16px 16px 0 0;overflow:hidden;background:linear-gradient(160deg,#3a7bd5 0%,#6a5acd 45%,#e0779a 100%);box-shadow:0 -1px 0 rgba(255,255,255,.15);max-height:640px;width:100%}
+.menubar{position:absolute;inset:0 0 auto;height:6%;min-height:22px;background:rgba(20,20,30,.45);display:flex;align-items:center;justify-content:flex-end;gap:2.2%;padding:0 2%;color:#fff;font-size:clamp(9px,1.1vw,14px);font-weight:500;z-index:3}
+.menubar .vf{width:1.4em;height:1.4em}
+.win{position:absolute;left:9%;top:15%;width:56%;height:72%;background:#fbfbfd;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden}
+.win .bar{height:9%;background:#ececf0;display:flex;align-items:center;gap:1.2%;padding-left:2.5%}
+.win .bar i{width:clamp(6px,1.1vw,12px);aspect-ratio:1;border-radius:50%;background:#ff5f57}
+.win .bar i:nth-child(2){background:#febc2e}
+.win .bar i:nth-child(3){background:#28c840}
+.win .body{padding:5% 6%;display:grid;gap:4%}
+.win .line{height:clamp(5px,.9vw,10px);border-radius:4px;background:#dfe3ea}
+.win .chart{height:clamp(50px,11vw,150px);border-radius:8px;background:linear-gradient(to top,#2ee6a033,#2ee6a000);position:relative;border-bottom:2px solid #c9d2dc}
+.win .chart svg{position:absolute;inset:0;width:100%;height:100%}
+.win2{position:absolute;right:6%;top:24%;width:28%;height:46%;background:#1e1e24;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.win2 .bar{height:12%;background:#2a2a32;border-radius:10px 10px 0 0}
+.win2 .line{height:clamp(4px,.7vw,8px);background:#3c3c48;border-radius:3px;margin:8% 10% 0}
+.sel{position:absolute;left:18%;top:24%;width:40%;height:46%;box-shadow:0 0 0 200vmax rgba(5,20,16,.55);z-index:2;outline:1px solid rgba(255,255,255,.9)}
+.sel b{position:absolute;width:clamp(14px,2.4vw,30px);height:clamp(14px,2.4vw,30px);border:clamp(3px,.45vw,5px) solid #fff}
+.sel b:nth-child(1){left:-4px;top:-4px;border-right:0;border-bottom:0;border-radius:6px 0 0 0}
+.sel b:nth-child(2){right:-4px;top:-4px;border-left:0;border-bottom:0;border-radius:0 6px 0 0}
+.sel b:nth-child(3){left:-4px;bottom:-4px;border-right:0;border-top:0;border-radius:0 0 0 6px}
+.sel b:nth-child(4){right:-4px;bottom:-4px;border-left:0;border-top:0;border-radius:0 0 6px 0}
+.size{position:absolute;left:0;top:calc(-1.8em - 6px);background:rgba(0,0,0,.7);color:#fff;font-size:clamp(9px,1vw,13px);padding:2px 8px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.acts{position:absolute;left:50%;top:calc(100% + clamp(8px,1.4vw,16px));transform:translateX(-50%);display:flex;gap:clamp(6px,1.1vw,14px)}
+.act{width:clamp(26px,3.6vw,46px);aspect-ratio:1;border-radius:50%;background:rgba(246,246,248,.95);display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.35);font-weight:800;font-size:clamp(8px,1vw,13px)}
+.act svg{width:46%;height:46%}
+.act.go{outline:3px solid var(--mint);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{outline-color:rgba(46,230,160,.25)}}
+@media(prefers-reduced-motion:reduce){.act.go{animation:none}.btn{transition:none}}
+.caption{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px;color:#a9cfc1;padding:14px 4px 0}
+.caption kbd{color:#fff}
+kbd{font:600 .9em "Schibsted Grotesk",system-ui,sans-serif;border:1px solid currentColor;border-bottom-width:2px;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:8px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+.step .n{width:40px;height:40px;border-radius:12px;background:var(--green);color:var(--mint);display:grid;place-items:center;font-weight:800;margin-bottom:16px}
+.step p{color:var(--soft);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:500;white-space:nowrap}
+.intro{max-width:40em;color:var(--soft);font-size:19px}
+.why{background:var(--green);color:#fff}
+.why .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 56px;margin-top:24px}
+.why h3{color:var(--mint)}
+.why p{color:#cfe9df;margin:0}
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:24px}
+.feat{background:var(--card);padding:24px}
+.feat p{color:var(--soft);margin:0;font-size:16px}
+.keys{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:start}
+.keys table{width:100%;border-collapse:collapse}
+.keys td{padding:12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.keys td:first-child{width:7.5em;white-space:nowrap}
+.cli{background:#06201a;color:#d7f5e9;border-radius:14px;padding:20px;font:14px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;margin:0}
+.cli .c{color:#6fa592}
+.install{background:var(--deep);color:#fff}
+.install .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:start}
+.install ol{margin:0;padding-left:1.2em;color:#cfe9df}
+.install li{margin-bottom:.8em}
+.install .lede{margin-bottom:24px}
+footer{background:var(--deep);color:#a9cfc1;font-size:15px;border-top:1px solid rgba(255,255,255,.1)}
+footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
+footer a{color:#fff}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.steps,.feats{grid-template-columns:repeat(2,minmax(0,1fr))}.steps .step:last-child{grid-column:1/-1}.keys,.install .cols{grid-template-columns:minmax(0,1fr);gap:32px}}
+@media(max-width:600px){nav a.link{display:none}.steps,.feats,.why .grid{grid-template-columns:minmax(0,1fr)}.screen{border-radius:12px 12px 0 0}.win2{display:none}.win{width:70%}.sel{left:12%;width:52%}}
+</style>
+</head>
+<body>
+
+<header class="hero band" style="padding-bottom:0">
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#"><img src="grably-icon.png" alt="">Grably</a>
+      <a class="link" href="#how">How it works</a>
+      <a class="link" href="#features">Features</a>
+      <a class="link" href="#install">Install</a>
+      <a class="link" href="https://github.com/Kolbi007/Grably">GitHub</a>
+    </nav>
+
+    <div class="top">
+      <div>
+        <h1>Grab your screen. Share it in seconds.</h1>
+      </div>
+      <div class="cta">
+        <p class="lede">Screenshots, screen recordings, GIFs and audio from the Mac menu bar. Select what you want, pick what to make, and the file is ready to drop into a chat.</p>
+        <a class="btn" href="https://github.com/Kolbi007/Grably/releases/latest">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg>
+          Download for Mac
+        </a>
+        <span class="meta">Free · macOS 15.2 or later · Source on GitHub</span>
+      </div>
+    </div>
+
+    <div class="screen" role="img" aria-label="A Mac screen with an area selected and Grably's buttons below it: cancel, GIF, video, video with audio, and screenshot">
+      <div class="menubar">
+        <svg class="vf" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3.2" fill="#2ee6a0" stroke="none"/></svg>
+        <span>Tue 9:41</span>
+      </div>
+      <div class="win">
+        <div class="bar"><i></i><i></i><i></i></div>
+        <div class="body">
+          <div class="line" style="width:45%;height:clamp(8px,1.4vw,16px);background:#c3cad5"></div>
+          <div class="line" style="width:90%"></div>
+          <div class="line" style="width:75%"></div>
+          <div class="chart"><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34 L12 30 L24 31 L36 24 L48 26 L60 17 L72 19 L84 9 L100 4" fill="none" stroke="#10b981" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg></div>
+          <div class="line" style="width:82%"></div>
+          <div class="line" style="width:60%"></div>
+        </div>
+      </div>
+      <div class="win2"><div class="bar"></div><div class="line"></div><div class="line" style="margin-right:30%"></div><div class="line"></div><div class="line" style="margin-right:45%"></div></div>
+      <div class="sel">
+        <b></b><b></b><b></b><b></b>
+        <span class="size">1280 × 720</span>
+        <div class="acts">
+          <span class="act" title="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+          <span class="act" title="GIF" style="color:#8b5cf6">GIF</span>
+          <span class="act" title="Video"><svg viewBox="0 0 24 24" fill="#ef4444"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M17 10l5-3v10l-5-3z"/></svg></span>
+          <span class="act" title="Video with audio"><svg viewBox="0 0 24 24" fill="#ef4444"><rect x="2" y="6" width="13" height="12" rx="3"/><path d="M17 9v6M20 7v10M23 10v4" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <span class="act go" title="Screenshot"><svg viewBox="0 0 24 24" fill="#16a34a"><path d="M8 5l1.5-2h5L16 5h3a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z"/><circle cx="12" cy="13" r="4" fill="#fff"/></svg></span>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><span>Press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>2</kbd>, drag an area, and press Return for a screenshot.</span><span>Or <kbd>G</kbd> for a GIF, <kbd>R</kbd> for video, <kbd>A</kbd> for video with audio.</span></div>
+  </div>
+</header>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <h2>Pick what to grab, then what to make</h2>
+    <p class="intro">One menu, three buttons. Grably asks the second question on screen, right where you are looking.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="n">1</div>
+        <h3>Choose the target</h3>
+        <p>An area you drag out, a single window, or the whole screen under your pointer.</p>
+        <div class="chips"><span class="chip">Area</span><span class="chip">Window</span><span class="chip">Screen</span></div>
+      </div>
+      <div class="step">
+        <div class="n">2</div>
+        <h3>Choose the kind</h3>
+        <p>Buttons appear beside your selection. A screenshot is the default, one keypress away.</p>
+        <div class="chips"><span class="chip">Screenshot</span><span class="chip">Video</span><span class="chip">Video + Audio</span><span class="chip">GIF</span></div>
+      </div>
+      <div class="step">
+        <div class="n">3</div>
+        <h3>Drop it anywhere</h3>
+        <p>The latest capture waits in the menu bar, ready to drag into Slack, Mail or an AI chat. Too big? Grably makes a smaller copy that fits.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="why band">
+  <div class="wrap">
+    <h2>Why people switch to Grably</h2>
+    <div class="grid">
+      <div><h3>Files that fit where they go</h3><p>Chats and upload forms reject big videos. Grably keeps the original and adds a compressed copy under the limit you choose, 30 MB by default, or splits it into full-quality parts.</p></div>
+      <div><h3>Nothing leaves your Mac</h3><p>No account, no tracking, no analytics. Text recognition and transcripts run on your Mac, not in somebody's cloud.</p></div>
+      <div><h3>Fast from the keyboard</h3><p>Every capture has a shortcut, and the selection takes single keys. You rarely need the mouse after the first drag.</p></div>
+      <div><h3>Free, with the source open</h3><p>Grably costs nothing and its code is on GitHub. Each version becomes MIT licensed two years after release.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <div class="wrap">
+    <h2>Everything a screen grabber should do</h2>
+    <div class="feats">
+      <div class="feat"><h3>Markup editor</h3><p>Arrows, boxes, highlights and text, plus redaction that pixelates details beyond recognition.</p></div>
+      <div class="feat"><h3>Scrolling screenshots</h3><p>Select an area and scroll. Grably joins it into one tall image.</p></div>
+      <div class="feat"><h3>Copy text from the screen</h3><p>Select any area and its text goes to the clipboard, even from images and videos.</p></div>
+      <div class="feat"><h3>Pin to screen</h3><p>Keep a screenshot floating above your windows while you work from it.</p></div>
+      <div class="feat"><h3>Pro screen recording</h3><p>ProRes, HEVC or H.264, alpha and HDR, with click highlights and a keystroke overlay.</p></div>
+      <div class="feat"><h3>GIFs in one step</h3><p>Record an area or window and get a GIF straight away, no converter needed.</p></div>
+      <div class="feat"><h3>Audio recording</h3><p>FLAC, WAV or M4A, from every app or just one, plus your microphone.</p></div>
+      <div class="feat"><h3>Transcripts</h3><p>Recordings with speech get a timestamped text file beside them. Needs macOS 26.</p></div>
+      <div class="feat"><h3>Quick menu after a shot</h3><p>Copy, save, edit, pin or grab the text from a screenshot before anything is written to disk.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap keys">
+    <div>
+      <h2>Shortcuts</h2>
+      <table>
+        <tr><td><kbd>⌘⇧1</kbd></td><td>Screenshot of your selection</td></tr>
+        <tr><td><kbd>⌘⇧2</kbd></td><td>Select an area, then screenshot, video or GIF</td></tr>
+        <tr><td><kbd>⌘⇧7</kbd></td><td>Copy text from an area</td></tr>
+        <tr><td><kbd>⌘⇧8</kbd></td><td>Record audio only</td></tr>
+        <tr><td><kbd>⌘⇧9</kbd></td><td>Scrolling screenshot</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>Built for scripts and agents</h2>
+      <p class="intro" style="font-size:17px">The <code>grably</code> command records displays, windows, apps or areas, and every command speaks JSON. Raycast, Shortcuts and Alfred can use the <code>grably://</code> URL scheme.</p>
+      <pre class="cli"><span class="c"># record Safari for 30 seconds</span>
+grably record --app com.apple.Safari --duration 30s --wait
+<span class="c"># start a named recording, stop it later</span>
+grably record --area 0,0,1280,720 --name intro
+grably stop intro</pre>
+    </div>
+  </div>
+</section>
+
+<section class="install band" id="install">
+  <div class="wrap cols">
+    <div>
+      <h2>Get Grably</h2>
+      <p class="lede">Download the latest release, unzip it and move Grably to Applications. It updates itself from then on.</p>
+      <a class="btn" href="https://github.com/Kolbi007/Grably/releases/latest">Download for Mac</a>
+      <p class="meta" style="margin-top:12px">Requires macOS 15.2 Sequoia or later.</p>
+    </div>
+    <div>
+      <h3 style="color:var(--mint)">The first time you open it</h3>
+      <ol>
+        <li>Grably is not notarized by Apple yet, so macOS blocks it once. Click <b>Done</b> in the warning.</li>
+        <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b> next to Grably.</li>
+        <li>Allow <b>Screen Recording</b>, and <b>Microphone</b> if you record your voice.</li>
+      </ol>
+      <a class="btn ghost" href="https://github.com/Kolbi007/Grably#build-from-source">Or build it from source</a>
+    </div>
+  </div>
+</section>
+
+<footer class="band" style="padding-block:28px">
+  <div class="wrap">
+    <span>Grably is built on <a href="https://github.com/jsattler/BetterCapture">BetterCapture</a> by Joshua Sattler.</span>
+    <span><a href="https://github.com/Kolbi007/Grably/issues">Report an issue</a> · <a href="https://github.com/Kolbi007/Grably/blob/main/LICENSE.md">License</a> · <a href="https://github.com/Kolbi007/Grably">GitHub</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
