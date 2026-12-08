@@ -7,6 +7,7 @@
 
 import AppKit
 import KeyboardShortcuts
+import ServiceManagement
 import SwiftUI
 
 /// The settings window for Grably
@@ -310,6 +311,8 @@ struct GeneralSettingsView: View {
     @Bindable var settings: SettingsStore
     @Bindable var updaterService: UpdaterService
 
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+
     /// Formats the output directory path for display
     private var displayPath: String {
         let path = settings.outputDirectory.path(percentEncoded: false)
@@ -334,6 +337,21 @@ struct GeneralSettingsView: View {
                 Text("Appearance")
             } footer: {
                 SettingsFooter("Compact replaces the menu bar window with a floating badge that appears when you click the menu bar icon.")
+            }
+
+            Section("Startup") {
+                Toggle("Launch at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, enabled in
+                        do {
+                            if enabled {
+                                try SMAppService.mainApp.register()
+                            } else {
+                                try SMAppService.mainApp.unregister()
+                            }
+                        } catch {
+                            launchAtLogin = SMAppService.mainApp.status == .enabled
+                        }
+                    }
             }
 
             Section("Output Location") {

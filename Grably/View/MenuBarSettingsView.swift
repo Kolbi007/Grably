@@ -505,10 +505,16 @@ struct AudioSettingsSection: View {
             // Separator before Audio section
             SectionDivider()
 
-            SectionHeader(title: "Audio")
-
-            // System Audio Toggle
-            MenuBarToggle(name: "Capture System Audio", isOn: $settings.captureSystemAudio)
+            // Both sources on one row; their pickers only show when they are on
+            HStack(spacing: 6) {
+                Text("Audio")
+                    .font(.system(size: 13, weight: .medium))
+                Spacer()
+                AudioSourceChip(title: "System", systemImage: "speaker.wave.2", offSystemImage: "speaker.slash", isOn: $settings.captureSystemAudio)
+                AudioSourceChip(title: "Mic", systemImage: "mic", offSystemImage: "mic.slash", isOn: $settings.captureMicrophone)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
 
             // Every app's sound, or just one app's, such as a call without notification sounds
             if settings.captureSystemAudio {
@@ -519,10 +525,6 @@ struct AudioSettingsSection: View {
                 )
             }
 
-            // Microphone Toggle
-            MenuBarToggle(name: "Capture Microphone", isOn: $settings.captureMicrophone)
-
-            // Microphone Source Picker (only shown when microphone is enabled)
             if settings.captureMicrophone {
                 MicrophoneExpandablePicker(
                     selectedID: $settings.selectedMicrophoneID,
@@ -530,30 +532,30 @@ struct AudioSettingsSection: View {
                 )
             }
 
-            // A .txt file of what was said, skipped for recordings without speech such as music
-            if #available(macOS 26, *) {
-                MenuBarToggle(name: "Transcribe Speech", isOn: $settings.transcribeSpeech)
-            }
-
-            // Adds a compact copy that fits the limit, for uploading to Claude and similar
-            MenuBarToggle(name: "Limit File Size", isOn: $settings.limitFileSize)
-
-            if settings.limitFileSize {
-                MenuBarExpandablePicker(
-                    name: "Size Limit",
-                    selection: $settings.fileSizeLimitMB,
-                    options: [10, 25, 30, 50, 100].map { (value: $0, label: "\($0) MB") }
-                )
-
-                MenuBarExpandablePicker(
-                    name: "When Over Limit",
-                    selection: $settings.sizeLimitStrategy,
-                    options: SizeLimitStrategy.allCases.map { (value: $0, label: $0.label) }
-                )
-            }
-
             // The file format is set once and rarely changed
             MenuBarExpandableSection(title: "More Audio Settings") {
+                // A .txt file of what was said, skipped for recordings without speech such as music
+                if #available(macOS 26, *) {
+                    MenuBarToggle(name: "Transcribe Speech", isOn: $settings.transcribeSpeech)
+                }
+
+                // Adds a compact copy that fits the limit, for uploading to Claude and similar
+                MenuBarToggle(name: "Limit File Size", isOn: $settings.limitFileSize)
+
+                if settings.limitFileSize {
+                    MenuBarExpandablePicker(
+                        name: "Size Limit",
+                        selection: $settings.fileSizeLimitMB,
+                        options: [10, 25, 30, 50, 100].map { (value: $0, label: "\($0) MB") }
+                    )
+
+                    MenuBarExpandablePicker(
+                        name: "When Over Limit",
+                        selection: $settings.sizeLimitStrategy,
+                        options: SizeLimitStrategy.allCases.map { (value: $0, label: $0.label) }
+                    )
+                }
+
                 if settings.isAudioOnly {
                     // Audio-only recordings are mixed to one track and saved in this format
                     MenuBarExpandablePicker(
@@ -579,6 +581,32 @@ struct AudioSettingsSection: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Audio Source Chip
+
+/// A small on/off pill for an audio source
+struct AudioSourceChip: View {
+    let title: String
+    let systemImage: String
+    let offSystemImage: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button {
+            isOn.toggle()
+        } label: {
+            Label(title, systemImage: isOn ? systemImage : offSystemImage)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(isOn ? .white : .secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(isOn ? Color.blue.opacity(0.85) : Color.gray.opacity(0.15), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isOn ? "On" : "Off")
     }
 }
 

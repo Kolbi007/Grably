@@ -92,6 +92,7 @@ final class RecorderViewModel {
     let backgroundTaskIndicator = BackgroundTaskIndicator()
     private let screenshotService = ScreenshotService()
     private let screenshotQuickMenu = ScreenshotQuickMenuCoordinator()
+    private let captureChooser = CaptureChooserCoordinator()
     private let toast = ToastCoordinator()
     private let areaRecordingControls = AreaRecordingControlsCoordinator()
     private let keystrokeOverlay = KeystrokeOverlayCoordinator()
@@ -102,6 +103,11 @@ final class RecorderViewModel {
     /// Set when a screenshot was asked for before any content was selected, so it is taken
     /// as soon as the picker delivers a selection.
     private var isScreenshotPendingSelection = false
+    /// Set while the window picker is open for a quick capture, so the picked window
+    /// gets the capture chooser instead of the recording overlay
+    private var isQuickCapturePending = false
+    /// Whether the current recording is turned into a GIF when it stops
+    private var recordsGIF = false
     private let captureEngine: CaptureEngine
     private let assetWriter: AssetWriter
     private let cameraSession = CameraSession()
@@ -303,6 +309,115 @@ final class RecorderViewModel {
         }
     }
 
+    // MARK: - Quick Capture
+
+    /// Selects an area, a window or the screen under the cursor, then asks what to make of it
+    func quickCapture(of target: QuickTarget) async {
+        guard !isRecording else { return }
+        switch target {
+        case .area:
+            await screenshotArea()
+        case .window:
+            isQuickCapturePending = true
+            captureEngine.presentPicker(using: .window)
+        case .screen:
+            guard await selectScreenUnderCursor() else { return }
+            chooseQuickCapture()
+        }
+    }
+
+    /// Shows the capture chooser in the middle of the screen for the current selection
+    private func chooseQuickCapture() {
+        captureChooser.show(on: selectedScreen) { [weak self] kind in
+            guard let self else { return }
+            Task {
+                if let kind {
+                    await self.runQuickCapture(kind)
+                } else {
+                    await self.resetSelection()
+                }
+            }
+        }
+    }
+
+    private func runQuickCapture(_ kind: QuickCapture) async {
+        switch kind {
+        case .screenshot:
+            await captureScreenshot()
+        case .gif, .video, .videoWithAudio:
+            settings.recordingMode = .screenAndAudio
+            recordsGIF = kind == .gif
+            if kind.recordsAudio {
+                await startRecording()
+            } else {
+                await startRecordingWithoutAudio()
+            }
+            if !isRecording {
+                recordsGIF = false
+            }
+        }
+    }
+
+    /// Starts a recording with the audio sources off. They are read when the recording
+    /// starts, so the user's audio settings are put back right after.
+    private func startRecordingWithoutAudio() async {
+        let systemAudio = settings.captureSystemAudio
+        let microphone = settings.captureMicrophone
+        settings.captureSystemAudio = false
+        settings.captureMicrophone = false
+        defer {
+            settings.captureSystemAudio = systemAudio
+            settings.captureMicrophone = microphone
+        }
+        await startRecording()
+    }
+
+    /// Selects the whole display the mouse is on
+    private func selectScreenUnderCursor() async -> Bool {
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main,
+              let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+        else { return false }
+
+        do {
+            let content = try await SCShareableContent.current
+            guard let display = content.displays.first(where: { $0.displayID == displayID }) else { return false }
+            let filter = SCContentFilter(display: display, excludingWindows: [])
+
+            recordingOverlay.dismiss()
+            selectionBorderFrame.dismiss()
+            captureEngine.clearSelection()
+            selectedSourceRect = nil
+            selectedScreenRect = nil
+            selectedScreen = screen
+            selectedContentFilter = filter
+            try await captureEngine.updateFilter(filter)
+            return true
+        } catch {
+            logger.error("Failed to select screen: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    /// Converts a finished recording to a GIF and removes the video. Keeps the video if
+    /// the conversion fails.
+    private func exportGIF(from videoURL: URL) async -> URL {
+        let gifURL = videoURL.deletingPathExtension().appendingPathExtension("gif")
+        let indicator = backgroundTaskIndicator
+        indicator.begin("Making GIF", fileName: gifURL.lastPathComponent)
+        defer { indicator.end() }
+
+        do {
+            try await GIFExporter.export(from: videoURL, to: gifURL) { indicator.update(fraction: $0) }
+            try? FileManager.default.removeItem(at: videoURL)
+            return gifURL
+        } catch {
+            try? FileManager.default.removeItem(at: gifURL)
+            logger.error("GIF export failed: \(error.localizedDescription)")
+            return videoURL
+        }
+    }
+
     // MARK: - Screenshots
 
     /// Takes a screenshot of the current selection. Without one, it opens the selection flow
@@ -333,10 +448,8 @@ final class RecorderViewModel {
         switch choice {
         case .confirm:
             await captureScreenshot()
-        case .recordVideo:
-            // The user asked for a video of this area, so leave audio-only mode for it
-            settings.recordingMode = .screenAndAudio
-            await startRecording()
+        case .capture(let kind):
+            await runQuickCapture(kind)
         }
     }
 
@@ -709,7 +822,13 @@ final class RecorderViewModel {
             state = .idle
             recordingDuration = 0
 
-            if !wasAudioOnly, videoFrameCount > 0, settings.limitFileSize {
+            let wasGIF = recordsGIF && !wasAudioOnly
+            recordsGIF = false
+            if wasGIF, videoFrameCount > 0 {
+                outputURL = await exportGIF(from: outputURL)
+            }
+
+            if !wasAudioOnly, !wasGIF, videoFrameCount > 0, settings.limitFileSize {
                 outputURL = settings.sizeLimitStrategy == .split
                     ? await splitIfNeeded(outputURL, sizeLimitMB: settings.fileSizeLimitMB)
                     : await compactVideoCopyIfNeeded(of: outputURL, sizeLimitMB: settings.fileSizeLimitMB)
@@ -734,13 +853,16 @@ final class RecorderViewModel {
                 copyFileToClipboard(outputURL)
             }
 
-            await transcribeIfSpeech(fullQualityURL ?? outputURL)
+            if !wasGIF {
+                await transcribeIfSpeech(fullQualityURL ?? outputURL)
+            }
 
             settings.stopAccessingOutputDirectory()
 
         } catch {
             state = .idle
             audioOnlyDestination = nil
+            recordsGIF = false
             lastError = error
             assetWriter.cancel()
             settings.stopAccessingOutputDirectory()
@@ -1011,6 +1133,12 @@ extension RecorderViewModel: CaptureEngineDelegate {
             return
         }
 
+        if isQuickCapturePending {
+            isQuickCapturePending = false
+            chooseQuickCapture()
+            return
+        }
+
         // Show the recording overlay. For picker selections there is no stored screen
         // (selectedScreen is nil), so the overlay positions itself below the status item.
         recordingOverlay.show(viewModel: self, screen: selectedScreen)
@@ -1060,6 +1188,7 @@ extension RecorderViewModel: CaptureEngineDelegate {
         // Clear the selected content filter
         selectedContentFilter = nil
         isScreenshotPendingSelection = false
+        isQuickCapturePending = false
 
         // Dismiss the overlay if it was shown after a previous selection
         recordingOverlay.dismiss()
