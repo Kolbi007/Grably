@@ -97,7 +97,7 @@ enum AnnotationRenderer {
 
     /// The shaft and the head of an arrow, which is filled
     static func arrowPath(from start: CGPoint, to end: CGPoint, lineWidth: Double) -> [NSBezierPath] {
-        let angle = atan2(end.y - start.y, end.x - start.x)
+        let angle = Double(atan2(end.y - start.y, end.x - start.x))
         let headLength = lineWidth * 6
         let spread = 0.45
         let left = CGPoint(x: end.x - headLength * cos(angle - spread), y: end.y - headLength * sin(angle - spread))
